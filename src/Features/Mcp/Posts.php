@@ -89,6 +89,16 @@ final class Posts
 
     public static function create(array $input): array|WP_Error
     {
+        $catIds = !empty($input['category_ids']) ? array_map('intval', $input['category_ids']) : [];
+        $tagIds = !empty($input['tag_ids']) ? array_map('intval', $input['tag_ids']) : [];
+
+        if ($error = self::validateTermIds($catIds, 'category')) {
+            return $error;
+        }
+        if ($error = self::validateTermIds($tagIds, 'post_tag')) {
+            return $error;
+        }
+
         $args = [
             'post_type'    => 'post',
             'post_title'   => (string) $input['title'],
@@ -100,8 +110,8 @@ final class Posts
                 $args[$field] = (string) $input[$in];
             }
         }
-        if (!empty($input['category_ids'])) {
-            $args['post_category'] = array_map('intval', $input['category_ids']);
+        if ($catIds) {
+            $args['post_category'] = $catIds;
         }
 
         $id = wp_insert_post($args, true);
@@ -109,8 +119,8 @@ final class Posts
             return $id;
         }
 
-        if (!empty($input['tag_ids'])) {
-            wp_set_post_tags($id, array_map('intval', $input['tag_ids']));
+        if ($tagIds) {
+            wp_set_post_tags($id, $tagIds);
         }
 
         return ['id' => (int) $id];
@@ -134,10 +144,21 @@ final class Posts
         }
 
         if (array_key_exists('category_ids', $input)) {
-            $args['post_category'] = array_map('intval', $input['category_ids']);
+            $catIds = array_map('intval', $input['category_ids']);
+            if ($error = self::validateTermIds($catIds, 'category')) {
+                return $error;
+            }
+            $args['post_category'] = $catIds;
         }
 
         $hasTagUpdate = array_key_exists('tag_ids', $input);
+        if ($hasTagUpdate) {
+            $tagIds = array_map('intval', $input['tag_ids']);
+            if ($error = self::validateTermIds($tagIds, 'post_tag')) {
+                return $error;
+            }
+        }
+
         if (count($args) === 1 && !$hasTagUpdate) {
             return new WP_Error('no_updates', __('No fields provided to update.', 'spoko-enhanced-rest-api'), ['status' => 400]);
         }
@@ -152,7 +173,7 @@ final class Posts
         }
 
         if ($hasTagUpdate) {
-            wp_set_post_tags($id, array_map('intval', $input['tag_ids']));
+            wp_set_post_tags($id, $tagIds);
         }
 
         return ['id' => $id];
@@ -160,12 +181,38 @@ final class Posts
 
     public static function delete(array $input): array|WP_Error
     {
-        $result = wp_delete_post((int) $input['id'], (bool) ($input['force'] ?? false));
+        $id    = (int) $input['id'];
+        $force = (bool) ($input['force'] ?? false);
+
+        if (!$force && get_post_status($id) === 'trash') {
+            return ['id' => $id];
+        }
+
+        $result = wp_delete_post($id, $force);
         if (!$result) {
             return new WP_Error('delete_failed', __('Could not delete post.', 'spoko-enhanced-rest-api'));
         }
 
-        return ['id' => (int) $input['id']];
+        return ['id' => $id];
+    }
+
+    private static function validateTermIds(array $ids, string $taxonomy): ?WP_Error
+    {
+        foreach ($ids as $id) {
+            if (!term_exists((int) $id, $taxonomy)) {
+                return new WP_Error(
+                    'invalid_term_id',
+                    sprintf(
+                        __('Term %1$d does not exist in taxonomy "%2$s".', 'spoko-enhanced-rest-api'),
+                        (int) $id,
+                        $taxonomy
+                    ),
+                    ['status' => 400]
+                );
+            }
+        }
+
+        return null;
     }
 
     private static function createInputSchema(): array

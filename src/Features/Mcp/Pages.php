@@ -146,12 +146,19 @@ final class Pages
 
     public static function delete(array $input): array|WP_Error
     {
-        $result = wp_delete_post((int) $input['id'], (bool) ($input['force'] ?? false));
+        $id    = (int) $input['id'];
+        $force = (bool) ($input['force'] ?? false);
+
+        if (!$force && get_post_status($id) === 'trash') {
+            return ['id' => $id];
+        }
+
+        $result = wp_delete_post($id, $force);
         if (!$result) {
             return new WP_Error('delete_failed', __('Could not delete page.', 'spoko-enhanced-rest-api'));
         }
 
-        return ['id' => (int) $input['id']];
+        return ['id' => $id];
     }
 
     private static function createInputSchema(): array
