@@ -132,15 +132,28 @@ final class Translations
             );
         }
 
-        $merged = $distinctGroups ? reset($distinctGroups) : [];
+        $merged = $distinctGroups ? array_map('intval', reset($distinctGroups)) : [];
         foreach ($inputMap as $lang => $postId) {
-            if (isset($merged[$lang]) && (int) $merged[$lang] !== $postId) {
+            if (isset($merged[$lang]) && $merged[$lang] !== $postId) {
                 return new WP_Error(
                     'language_slot_taken',
                     sprintf(
                         __('Language "%1$s" is already linked to post %2$d in the existing translation group. Unlink it first or omit it from this request.', 'spoko-enhanced-rest-api'),
                         $lang,
-                        (int) $merged[$lang]
+                        $merged[$lang]
+                    ),
+                    ['status' => 409, 'existing' => $merged, 'incoming' => $inputMap]
+                );
+            }
+            $existingLang = array_search($postId, $merged, true);
+            if ($existingLang !== false && $existingLang !== $lang) {
+                return new WP_Error(
+                    'post_already_linked',
+                    sprintf(
+                        __('Post %1$d is already linked to language "%2$s" in the existing translation group; relinking to "%3$s" would duplicate it. Unlink the post first.', 'spoko-enhanced-rest-api'),
+                        $postId,
+                        (string) $existingLang,
+                        $lang
                     ),
                     ['status' => 409, 'existing' => $merged, 'incoming' => $inputMap]
                 );

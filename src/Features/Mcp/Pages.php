@@ -101,7 +101,11 @@ final class Pages
             }
         }
         if (!empty($input['parent_id'])) {
-            $args['post_parent'] = (int) $input['parent_id'];
+            $parentId = (int) $input['parent_id'];
+            if ($error = self::validateParent($parentId)) {
+                return $error;
+            }
+            $args['post_parent'] = $parentId;
         }
 
         $id = wp_insert_post($args, true);
@@ -129,7 +133,11 @@ final class Pages
             }
         }
         if (array_key_exists('parent_id', $input)) {
-            $args['post_parent'] = (int) $input['parent_id'];
+            $parentId = (int) $input['parent_id'];
+            if ($parentId !== 0 && ($error = self::validateParent($parentId))) {
+                return $error;
+            }
+            $args['post_parent'] = $parentId;
         }
 
         if (count($args) === 1) {
@@ -159,6 +167,19 @@ final class Pages
         }
 
         return ['id' => $id];
+    }
+
+    private static function validateParent(int $parentId): ?WP_Error
+    {
+        if (get_post_type($parentId) !== 'page') {
+            return new WP_Error(
+                'invalid_parent',
+                sprintf(__('Parent %d is not a page.', 'spoko-enhanced-rest-api'), $parentId),
+                ['status' => 400]
+            );
+        }
+
+        return null;
     }
 
     private static function createInputSchema(): array
