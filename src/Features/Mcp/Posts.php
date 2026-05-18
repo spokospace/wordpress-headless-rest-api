@@ -1,0 +1,218 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Spoko\EnhancedRestAPI\Features\Mcp;
+
+use WP_Error;
+
+final class Posts
+{
+    private const PUBLISH_STATUSES = ['publish', 'private', 'future'];
+
+    public static function register(): void
+    {
+        wp_register_ability('spoko/posts-create', [
+            'label'               => __('Create post', 'spoko-enhanced-rest-api'),
+            'description'         => __('Create a WordPress post with title, content, status, slug, and optional category/tag IDs.', 'spoko-enhanced-rest-api'),
+            'category'            => 'spoko-content',
+            'input_schema'        => self::createInputSchema(),
+            'output_schema'       => self::idSchema(),
+            'permission_callback' => [self::class, 'canCreate'],
+            'execute_callback'    => [self::class, 'create'],
+            'meta'                => ['annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => false]],
+        ]);
+
+        wp_register_ability('spoko/posts-update', [
+            'label'               => __('Update post', 'spoko-enhanced-rest-api'),
+            'description'         => __('Update an existing post by ID. Only provided fields are changed.', 'spoko-enhanced-rest-api'),
+            'category'            => 'spoko-content',
+            'input_schema'        => self::updateInputSchema(),
+            'output_schema'       => self::idSchema(),
+            'permission_callback' => [self::class, 'canEdit'],
+            'execute_callback'    => [self::class, 'update'],
+            'meta'                => ['annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => true]],
+        ]);
+
+        wp_register_ability('spoko/posts-delete', [
+            'label'               => __('Delete post', 'spoko-enhanced-rest-api'),
+            'description'         => __('Move a post to trash, or permanently delete with force=true.', 'spoko-enhanced-rest-api'),
+            'category'            => 'spoko-content',
+            'input_schema'        => self::deleteInputSchema(),
+            'output_schema'       => self::idSchema(),
+            'permission_callback' => [self::class, 'canDelete'],
+            'execute_callback'    => [self::class, 'delete'],
+            'meta'                => ['annotations' => ['readonly' => false, 'destructive' => true, 'idempotent' => true]],
+        ]);
+    }
+
+    public static function canCreate(array $input): bool|WP_Error
+    {
+        $status = (string) ($input['status'] ?? 'draft');
+        $cap    = in_array($status, self::PUBLISH_STATUSES, true) ? 'publish_posts' : 'edit_posts';
+
+        return current_user_can($cap)
+            ? true
+            : new WP_Error('forbidden', __('You cannot create posts with this status.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+    }
+
+    public static function canEdit(array $input): bool|WP_Error
+    {
+        $id = (int) ($input['id'] ?? 0);
+        if (get_post_type($id) !== 'post') {
+            return new WP_Error('not_a_post', __('Target is not a post.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+        }
+        if (!current_user_can('edit_post', $id)) {
+            return new WP_Error('forbidden', __('You cannot edit this post.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+        }
+        if (array_key_exists('status', $input)
+            && in_array((string) $input['status'], self::PUBLISH_STATUSES, true)
+            && !current_user_can('publish_posts')
+        ) {
+            return new WP_Error('forbidden', __('You cannot transition a post to a published state.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+        }
+
+        return true;
+    }
+
+    public static function canDelete(array $input): bool|WP_Error
+    {
+        $id = (int) ($input['id'] ?? 0);
+        if (get_post_type($id) !== 'post') {
+            return new WP_Error('not_a_post', __('Target is not a post.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+        }
+
+        return current_user_can('delete_post', $id)
+            ? true
+            : new WP_Error('forbidden', __('You cannot delete this post.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+    }
+
+    public static function create(array $input): array|WP_Error
+    {
+        $args = [
+            'post_type'    => 'post',
+            'post_title'   => (string) $input['title'],
+            'post_content' => (string) ($input['content'] ?? ''),
+            'post_status'  => (string) ($input['status'] ?? 'draft'),
+        ];
+        foreach (['slug' => 'post_name', 'excerpt' => 'post_excerpt'] as $in => $field) {
+            if (array_key_exists($in, $input)) {
+                $args[$field] = (string) $input[$in];
+            }
+        }
+        if (!empty($input['category_ids'])) {
+            $args['post_category'] = array_map('intval', $input['category_ids']);
+        }
+
+        $id = wp_insert_post($args, true);
+        if (is_wp_error($id)) {
+            return $id;
+        }
+
+        if (!empty($input['tag_ids'])) {
+            wp_set_post_tags($id, array_map('intval', $input['tag_ids']));
+        }
+
+        return ['id' => (int) $id];
+    }
+
+    public static function update(array $input): array|WP_Error
+    {
+        $args = ['ID' => (int) $input['id']];
+
+        $map = [
+            'title'   => 'post_title',
+            'content' => 'post_content',
+            'status'  => 'post_status',
+            'slug'    => 'post_name',
+            'excerpt' => 'post_excerpt',
+        ];
+        foreach ($map as $in => $field) {
+            if (array_key_exists($in, $input)) {
+                $args[$field] = (string) $input[$in];
+            }
+        }
+
+        if (array_key_exists('category_ids', $input)) {
+            $args['post_category'] = array_map('intval', $input['category_ids']);
+        }
+
+        $id = wp_update_post($args, true);
+        if (is_wp_error($id)) {
+            return $id;
+        }
+
+        if (array_key_exists('tag_ids', $input)) {
+            wp_set_post_tags((int) $input['id'], array_map('intval', $input['tag_ids']));
+        }
+
+        return ['id' => (int) $id];
+    }
+
+    public static function delete(array $input): array|WP_Error
+    {
+        $result = wp_delete_post((int) $input['id'], (bool) ($input['force'] ?? false));
+        if (!$result) {
+            return new WP_Error('delete_failed', __('Could not delete post.', 'spoko-enhanced-rest-api'));
+        }
+
+        return ['id' => (int) $input['id']];
+    }
+
+    private static function createInputSchema(): array
+    {
+        return [
+            'type'       => 'object',
+            'required'   => ['title'],
+            'properties' => [
+                'title'        => ['type' => 'string', 'minLength' => 1],
+                'content'      => ['type' => 'string'],
+                'excerpt'      => ['type' => 'string'],
+                'status'       => ['type' => 'string', 'enum' => ['draft', 'publish', 'pending', 'private', 'future']],
+                'slug'         => ['type' => 'string'],
+                'category_ids' => ['type' => 'array', 'items' => ['type' => 'integer']],
+                'tag_ids'      => ['type' => 'array', 'items' => ['type' => 'integer']],
+            ],
+        ];
+    }
+
+    private static function updateInputSchema(): array
+    {
+        return [
+            'type'       => 'object',
+            'required'   => ['id'],
+            'properties' => [
+                'id'           => ['type' => 'integer', 'minimum' => 1],
+                'title'        => ['type' => 'string', 'minLength' => 1],
+                'content'      => ['type' => 'string'],
+                'excerpt'      => ['type' => 'string'],
+                'status'       => ['type' => 'string', 'enum' => ['draft', 'publish', 'pending', 'private', 'future']],
+                'slug'         => ['type' => 'string'],
+                'category_ids' => ['type' => 'array', 'items' => ['type' => 'integer']],
+                'tag_ids'      => ['type' => 'array', 'items' => ['type' => 'integer']],
+            ],
+        ];
+    }
+
+    private static function deleteInputSchema(): array
+    {
+        return [
+            'type'       => 'object',
+            'required'   => ['id'],
+            'properties' => [
+                'id'    => ['type' => 'integer', 'minimum' => 1],
+                'force' => ['type' => 'boolean', 'description' => 'If true, permanently delete instead of moving to trash.'],
+            ],
+        ];
+    }
+
+    private static function idSchema(): array
+    {
+        return [
+            'type'       => 'object',
+            'properties' => [
+                'id' => ['type' => 'integer'],
+            ],
+        ];
+    }
+}

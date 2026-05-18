@@ -1,10 +1,10 @@
 === SPOKO Enhanced WP REST API ===
 Contributors: spoko
-Tags: rest-api, headless, cms, api, polylang, multilingual, astro, nextjs
+Tags: rest-api, headless, cms, api, polylang, multilingual, astro, nextjs, mcp, abilities-api, ai
 Requires at least: 5.0
-Tested up to: 6.7
+Tested up to: 6.9
 Requires PHP: 8.3
-Stable tag: 1.0.8
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -82,6 +82,19 @@ Configurable via admin panel:
 * Anonymous Comments - Allow posting comments via REST API without authentication
 * Comment Notifications - Automatic email notifications to moderators when new comments are created via REST API
 
+**MCP Abilities (Optional, requires WordPress 6.9+)**
+
+Registers WordPress 6.9 Abilities API endpoints for headless content workflows. Pair with [WordPress/mcp-adapter](https://github.com/WordPress/mcp-adapter) to expose them over MCP so AI tools (Claude Code, Cursor) and VS Code can manage content programmatically.
+
+Eleven abilities under category `spoko-content`:
+
+* `spoko/posts-create`, `posts-update`, `posts-delete` &mdash; CRUD on posts
+* `spoko/pages-create`, `pages-update`, `pages-delete` &mdash; CRUD on pages
+* `spoko/terms-create`, `terms-update`, `terms-delete` &mdash; categories and tags
+* `spoko/translations-link`, `translations-unlink` &mdash; Polylang translation pairing (registered only when Polylang is active)
+
+Each ability validates input/output via JSON Schema, enforces WordPress capabilities in `permission_callback` (status-aware for posts/pages), and carries MCP annotations (`readonly` / `destructive` / `idempotent`). The feature is toggleable from the admin settings page and silently no-ops on WordPress &lt; 6.9.
+
 **Headless Mode (Optional)**
 
 Complete headless WordPress functionality:
@@ -147,6 +160,14 @@ No, the plugin is optimized for performance and only adds minimal processing to 
 4. All image sizes available in REST API response
 
 == Changelog ==
+
+= 1.2.0 =
+* Added: MCP Abilities feature &mdash; eleven Abilities API endpoints (posts/pages/terms CRUD + Polylang translation pairing) for headless content workflows
+* Added: Admin toggle "MCP Abilities" in Features Management
+* Feature: Status-aware capability checks on post/page create and update
+* Feature: Post-type guard prevents cross-post-type mutation
+* Feature: Polylang translation linking is additive and rejects multi-group fusion
+* Requires WordPress 6.9+ for MCP features (silently disabled on older versions); rest of plugin unchanged
 
 = 1.0.8 =
 * Added: Headless Mode - Complete headless WordPress functionality
