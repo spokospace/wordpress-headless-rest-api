@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+use Spoko\EnhancedRestAPI\Features\Mcp\AbilitiesFeature;
 use Spoko\EnhancedRestAPI\Services\TranslationCache;
 
 class AdminInterface
@@ -152,7 +153,8 @@ class AdminInterface
             'spoko_rest_relative_urls_enabled',
             'spoko_rest_anonymous_comments_enabled',
             'spoko_rest_comment_notifications_enabled',
-            'spoko_rest_post_counters_enabled'
+            'spoko_rest_post_counters_enabled',
+            AbilitiesFeature::OPTION_ENABLED,
         ];
 
         foreach ($features as $feature) {
@@ -396,6 +398,26 @@ class AdminInterface
                                 </label>
                                 <p class="description">
                                     Adds <code>total_count</code> field to category responses with post count including all descendants
+                                </p>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <th scope="row">MCP Abilities</th>
+                            <td>
+                                <label>
+                                    <input type="checkbox"
+                                        name="mcp_abilities_enabled"
+                                        value="1"
+                                        <?php checked('1', get_option(AbilitiesFeature::OPTION_ENABLED, '1')); ?>>
+                                    Register Abilities API endpoints for headless content workflows
+                                </label>
+                                <p class="description">
+                                    Exposes content CRUD (posts, pages, categories, tags) and Polylang translation pairing as
+                                    <a href="https://make.wordpress.org/core/2025/11/10/abilities-api-in-wordpress-6-9/" target="_blank">WordPress Abilities API</a>
+                                    endpoints under category <code>spoko-content</code>. Pair with
+                                    <a href="https://github.com/WordPress/mcp-adapter" target="_blank">mcp-adapter</a> to expose them over MCP for Claude Code / Cursor / VS Code.
+                                    Requires WordPress 6.9+ &mdash; silently no-ops on older versions.
                                 </p>
                             </td>
                         </tr>

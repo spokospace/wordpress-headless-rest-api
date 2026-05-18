@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: SPOKO Enhanced WP REST API
- * Description: Extends WordPress REST API with additional fields, optimizations and GA4 Popular Posts integration
- * Version: 1.1.0
+ * Description: Extends WordPress REST API with additional fields, optimizations, GA4 Popular Posts integration, and MCP Abilities for headless content workflows
+ * Version: 1.2.0
  * Author: spoko.space
  * Author URI: https://spoko.space
  * Requires at least: 5.0

@@ -20,6 +20,7 @@ use Spoko\EnhancedRestAPI\Features\{
     PostCounters,
     MenusEndpoint
 };
+use Spoko\EnhancedRestAPI\Features\Mcp\AbilitiesFeature;
 use Spoko\EnhancedRestAPI\Services\{
     TranslationCache,
     ErrorLogger,
@@ -63,7 +64,8 @@ final class Plugin extends Singleton
             new AdminInterface($this->cache),
             new CategoryFeaturedImage(),
             new PostCounters($this->logger),
-            new MenusEndpoint()
+            new MenusEndpoint(),
+            new AbilitiesFeature(),
         ];
     }
 
@@ -89,7 +91,7 @@ final class Plugin extends Singleton
         foreach ($this->features as $feature) {
             // Only register HeadlessMode, AdminInterface and CategoryFeaturedImage here
             // Other features will be registered via their specific hooks
-            if ($feature instanceof HeadlessMode || $feature instanceof AdminInterface || $feature instanceof CategoryFeaturedImage) {
+            if ($feature instanceof HeadlessMode || $feature instanceof AdminInterface || $feature instanceof CategoryFeaturedImage || $feature instanceof AbilitiesFeature) {
                 if (method_exists($feature, 'register')) {
                     $feature->register();
                 }
@@ -101,7 +103,7 @@ final class Plugin extends Singleton
     {
         foreach ($this->features as $feature) {
             // Skip features already registered globally
-            if ($feature instanceof HeadlessMode || $feature instanceof AdminInterface || $feature instanceof CategoryFeaturedImage) {
+            if ($feature instanceof HeadlessMode || $feature instanceof AdminInterface || $feature instanceof CategoryFeaturedImage || $feature instanceof AbilitiesFeature) {
                 continue;
             }
 
@@ -127,7 +129,7 @@ final class Plugin extends Singleton
     {
         foreach ($this->features as $feature) {
             // Skip features already registered globally
-            if ($feature instanceof HeadlessMode || $feature instanceof AdminInterface || $feature instanceof CategoryFeaturedImage) {
+            if ($feature instanceof HeadlessMode || $feature instanceof AdminInterface || $feature instanceof CategoryFeaturedImage || $feature instanceof AbilitiesFeature) {
                 continue;
             }
 
