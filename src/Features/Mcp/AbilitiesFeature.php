@@ -51,6 +51,7 @@ final class AbilitiesFeature
 
         if (function_exists('pll_set_post_language') && function_exists('pll_save_post_translations')) {
             Translations::register();
+            Translate::register();
         }
     }
 }
