@@ -33,7 +33,7 @@ final class AbilitiesFeature
             'spoko-content',
             [
                 'label'       => __('SPOKO content workflows', 'spoko-enhanced-rest-api'),
-                'description' => __('Headless content management: posts/pages/terms CRUD and Polylang translation pairing.', 'spoko-enhanced-rest-api'),
+                'description' => __('Headless content management: read/list/CRUD for posts/pages/terms, Rank Math SEO, featured images, and Polylang translation pairing.', 'spoko-enhanced-rest-api'),
             ]
         );
     }
@@ -44,6 +44,7 @@ final class AbilitiesFeature
             return;
         }
 
+        Read::register();
         Posts::register();
         Pages::register();
         Terms::register();
