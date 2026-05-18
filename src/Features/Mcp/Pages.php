@@ -132,6 +132,10 @@ final class Pages
             $args['post_parent'] = (int) $input['parent_id'];
         }
 
+        if (count($args) === 1) {
+            return new WP_Error('no_updates', __('No fields provided to update.', 'spoko-enhanced-rest-api'), ['status' => 400]);
+        }
+
         $id = wp_update_post($args, true);
         if (is_wp_error($id)) {
             return $id;

@@ -137,16 +137,25 @@ final class Posts
             $args['post_category'] = array_map('intval', $input['category_ids']);
         }
 
-        $id = wp_update_post($args, true);
-        if (is_wp_error($id)) {
-            return $id;
+        $hasTagUpdate = array_key_exists('tag_ids', $input);
+        if (count($args) === 1 && !$hasTagUpdate) {
+            return new WP_Error('no_updates', __('No fields provided to update.', 'spoko-enhanced-rest-api'), ['status' => 400]);
         }
 
-        if (array_key_exists('tag_ids', $input)) {
-            wp_set_post_tags((int) $input['id'], array_map('intval', $input['tag_ids']));
+        $id = (int) $input['id'];
+        if (count($args) > 1) {
+            $result = wp_update_post($args, true);
+            if (is_wp_error($result)) {
+                return $result;
+            }
+            $id = (int) $result;
         }
 
-        return ['id' => (int) $id];
+        if ($hasTagUpdate) {
+            wp_set_post_tags($id, array_map('intval', $input['tag_ids']));
+        }
+
+        return ['id' => $id];
     }
 
     public static function delete(array $input): array|WP_Error
