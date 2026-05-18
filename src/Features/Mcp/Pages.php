@@ -89,6 +89,19 @@ final class Pages
 
     public static function create(array $input): array|WP_Error
     {
+        $featuredId = null;
+        if (!empty($input['featured_image_id'])) {
+            $featuredId = (int) $input['featured_image_id'];
+            if ($error = self::validateAttachment($featuredId)) {
+                return $error;
+            }
+        }
+
+        $seo = (!empty($input['seo']) && is_array($input['seo'])) ? $input['seo'] : [];
+        if ($seo && ($error = SeoMeta::validate($seo))) {
+            return $error;
+        }
+
         $args = [
             'post_type'    => 'page',
             'post_title'   => (string) $input['title'],
@@ -111,6 +124,14 @@ final class Pages
         $id = wp_insert_post($args, true);
         if (is_wp_error($id)) {
             return $id;
+        }
+
+        if ($featuredId !== null) {
+            set_post_thumbnail($id, $featuredId);
+        }
+
+        if ($seo) {
+            SeoMeta::write($id, $seo);
         }
 
         return ['id' => (int) $id];
@@ -140,16 +161,46 @@ final class Pages
             $args['post_parent'] = $parentId;
         }
 
-        if (count($args) === 1) {
+        $hasFeaturedUpdate = array_key_exists('featured_image_id', $input);
+        $featuredId        = null;
+        if ($hasFeaturedUpdate && $input['featured_image_id'] !== null) {
+            $featuredId = (int) $input['featured_image_id'];
+            if ($error = self::validateAttachment($featuredId)) {
+                return $error;
+            }
+        }
+
+        $seo = (!empty($input['seo']) && is_array($input['seo'])) ? $input['seo'] : [];
+        if ($seo && ($error = SeoMeta::validate($seo))) {
+            return $error;
+        }
+
+        if (count($args) === 1 && !$hasFeaturedUpdate && !$seo) {
             return new WP_Error('no_updates', __('No fields provided to update.', 'spoko-enhanced-rest-api'), ['status' => 400]);
         }
 
-        $id = wp_update_post($args, true);
-        if (is_wp_error($id)) {
-            return $id;
+        $id = (int) $input['id'];
+        if (count($args) > 1) {
+            $result = wp_update_post($args, true);
+            if (is_wp_error($result)) {
+                return $result;
+            }
+            $id = (int) $result;
         }
 
-        return ['id' => (int) $id];
+        if ($hasFeaturedUpdate) {
+            if ($featuredId === null) {
+                delete_post_thumbnail($id);
+            } else {
+                set_post_thumbnail($id, $featuredId);
+            }
+        }
+
+        if ($seo) {
+            SeoMeta::write($id, $seo);
+        }
+
+        return ['id' => $id];
     }
 
     public static function delete(array $input): array|WP_Error
@@ -167,6 +218,19 @@ final class Pages
         }
 
         return ['id' => $id];
+    }
+
+    private static function validateAttachment(int $id): ?WP_Error
+    {
+        if (get_post_type($id) !== 'attachment') {
+            return new WP_Error(
+                'invalid_attachment',
+                sprintf(__('Attachment %d does not exist.', 'spoko-enhanced-rest-api'), $id),
+                ['status' => 400]
+            );
+        }
+
+        return null;
     }
 
     private static function validateParent(int $parentId): ?WP_Error
@@ -188,12 +252,14 @@ final class Pages
             'type'       => 'object',
             'required'   => ['title'],
             'properties' => [
-                'title'     => ['type' => 'string', 'minLength' => 1],
-                'content'   => ['type' => 'string'],
-                'excerpt'   => ['type' => 'string'],
-                'status'    => ['type' => 'string', 'enum' => ['draft', 'publish', 'pending', 'private', 'future']],
-                'slug'      => ['type' => 'string'],
-                'parent_id' => ['type' => 'integer', 'minimum' => 0],
+                'title'             => ['type' => 'string', 'minLength' => 1],
+                'content'           => ['type' => 'string'],
+                'excerpt'           => ['type' => 'string'],
+                'status'            => ['type' => 'string', 'enum' => ['draft', 'publish', 'pending', 'private', 'future']],
+                'slug'              => ['type' => 'string'],
+                'parent_id'         => ['type' => 'integer', 'minimum' => 0],
+                'featured_image_id' => ['type' => 'integer', 'minimum' => 1],
+                'seo'               => SeoMeta::inputSchema(),
             ],
         ];
     }
@@ -204,13 +270,15 @@ final class Pages
             'type'       => 'object',
             'required'   => ['id'],
             'properties' => [
-                'id'        => ['type' => 'integer', 'minimum' => 1],
-                'title'     => ['type' => 'string', 'minLength' => 1],
-                'content'   => ['type' => 'string'],
-                'excerpt'   => ['type' => 'string'],
-                'status'    => ['type' => 'string', 'enum' => ['draft', 'publish', 'pending', 'private', 'future']],
-                'slug'      => ['type' => 'string'],
-                'parent_id' => ['type' => 'integer', 'minimum' => 0],
+                'id'                => ['type' => 'integer', 'minimum' => 1],
+                'title'             => ['type' => 'string', 'minLength' => 1],
+                'content'           => ['type' => 'string'],
+                'excerpt'           => ['type' => 'string'],
+                'status'            => ['type' => 'string', 'enum' => ['draft', 'publish', 'pending', 'private', 'future']],
+                'slug'              => ['type' => 'string'],
+                'parent_id'         => ['type' => 'integer', 'minimum' => 0],
+                'featured_image_id' => ['type' => ['integer', 'null'], 'minimum' => 1, 'description' => 'Attachment ID; pass null to clear.'],
+                'seo'               => SeoMeta::inputSchema(),
             ],
         ];
     }
