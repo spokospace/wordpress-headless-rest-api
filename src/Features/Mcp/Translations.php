@@ -134,6 +134,20 @@ final class Translations
 
         $merged = $distinctGroups ? reset($distinctGroups) : [];
         foreach ($inputMap as $lang => $postId) {
+            if (isset($merged[$lang]) && (int) $merged[$lang] !== $postId) {
+                return new WP_Error(
+                    'language_slot_taken',
+                    sprintf(
+                        __('Language "%1$s" is already linked to post %2$d in the existing translation group. Unlink it first or omit it from this request.', 'spoko-enhanced-rest-api'),
+                        $lang,
+                        (int) $merged[$lang]
+                    ),
+                    ['status' => 409, 'existing' => $merged, 'incoming' => $inputMap]
+                );
+            }
+        }
+
+        foreach ($inputMap as $lang => $postId) {
             pll_set_post_language($postId, $lang);
             $merged[$lang] = $postId;
         }
