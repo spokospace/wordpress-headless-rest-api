@@ -53,7 +53,7 @@ final class Terms
             return new WP_Error('invalid_taxonomy', __('Taxonomy not allowed.', 'spoko-enhanced-rest-api'), ['status' => 400]);
         }
 
-        $cap = $tax === 'category' ? 'manage_categories' : 'manage_post_tags';
+        $cap = get_taxonomy($tax)->cap->manage_terms;
 
         return current_user_can($cap)
             ? true

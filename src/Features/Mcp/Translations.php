@@ -93,6 +93,14 @@ final class Translations
             $inputMap[(string) $lang] = (int) $postId;
         }
 
+        if (count(array_unique($inputMap)) !== count($inputMap)) {
+            return new WP_Error(
+                'duplicate_post_ids',
+                __('The same post ID cannot be linked to more than one language.', 'spoko-enhanced-rest-api'),
+                ['status' => 400, 'input' => $inputMap]
+            );
+        }
+
         $registeredLanguages = pll_languages_list();
         foreach (array_keys($inputMap) as $lang) {
             if (!in_array($lang, $registeredLanguages, true)) {
