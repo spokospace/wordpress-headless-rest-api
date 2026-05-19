@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features\Mcp;
 
+use WP_Post;
+
 final class MediaTranslator
 {
     private const ATTACHMENT_META_KEYS = [
@@ -38,6 +40,130 @@ final class MediaTranslator
             pll_set_post_language($attachmentId, $sourceLang);
         }
 
+        return self::duplicateAttachment($source, $targetLang);
+    }
+
+    public static function rewireForLanguage(int $attachmentId, string $postLang): int
+    {
+        if (!self::isMediaTranslated() || $attachmentId <= 0) {
+            return $attachmentId;
+        }
+
+        $source = get_post($attachmentId);
+        if (!$source || $source->post_type !== 'attachment') {
+            return $attachmentId;
+        }
+
+        $currentLang = (string) pll_get_post_language($attachmentId);
+
+        if ($currentLang === $postLang) {
+            return $attachmentId;
+        }
+
+        if ($currentLang === '') {
+            pll_set_post_language($attachmentId, $postLang);
+            return $attachmentId;
+        }
+
+        $existing = (int) pll_get_post($attachmentId, $postLang);
+        if ($existing > 0) {
+            return $existing;
+        }
+
+        return self::duplicateAttachment($source, $postLang);
+    }
+
+    public static function rewriteContent(string $content, string $targetLang, string $sourceLang): array
+    {
+        if ($content === '' || !self::isMediaTranslated()) {
+            return ['content' => $content, 'translations' => []];
+        }
+
+        $translations = [];
+        $resolve      = static function (int $id) use ($targetLang, $sourceLang, &$translations): int {
+            if ($id <= 0) {
+                return $id;
+            }
+            if (isset($translations[$id])) {
+                return $translations[$id];
+            }
+            $translated         = self::ensureTranslation($id, $targetLang, $sourceLang);
+            $translations[$id]  = $translated;
+
+            return $translated;
+        };
+
+        $newContent = self::walkContent($content, $resolve, $translations);
+
+        return ['content' => $newContent, 'translations' => $translations];
+    }
+
+    public static function rewireContentForLanguage(string $content, string $postLang): array
+    {
+        if ($content === '' || !self::isMediaTranslated()) {
+            return ['content' => $content, 'rewires' => []];
+        }
+
+        $rewires = [];
+        $resolve = static function (int $id) use ($postLang, &$rewires): int {
+            if ($id <= 0) {
+                return $id;
+            }
+            if (isset($rewires[$id])) {
+                return $rewires[$id];
+            }
+            $rewired       = self::rewireForLanguage($id, $postLang);
+            $rewires[$id]  = $rewired;
+
+            return $rewired;
+        };
+
+        $newContent = self::walkContent($content, $resolve, $rewires);
+
+        return ['content' => $newContent, 'rewires' => $rewires];
+    }
+
+    private static function walkContent(string $content, callable $resolve, array $idMap): string
+    {
+        $blocks     = parse_blocks($content);
+        $newBlocks  = self::walkBlocks($blocks, $resolve);
+        $newContent = serialize_blocks($newBlocks);
+
+        foreach ($idMap as $oldId => $newId) {
+            if ($oldId !== $newId) {
+                $newContent = str_replace("wp-image-{$oldId}", "wp-image-{$newId}", $newContent);
+            }
+        }
+
+        return $newContent;
+    }
+
+    private static function walkBlocks(array $blocks, callable $resolve): array
+    {
+        foreach ($blocks as &$block) {
+            $name  = $block['blockName'] ?? null;
+            $attrs = $block['attrs'] ?? [];
+
+            if (in_array($name, ['core/image', 'core/cover', 'core/media-text'], true) && !empty($attrs['id'])) {
+                $attrs['id'] = $resolve((int) $attrs['id']);
+            }
+
+            if ($name === 'core/gallery' && !empty($attrs['ids']) && is_array($attrs['ids'])) {
+                $attrs['ids'] = array_map(static fn ($id) => $resolve((int) $id), $attrs['ids']);
+            }
+
+            $block['attrs'] = $attrs;
+
+            if (!empty($block['innerBlocks'])) {
+                $block['innerBlocks'] = self::walkBlocks($block['innerBlocks'], $resolve);
+            }
+        }
+
+        return $blocks;
+    }
+
+    private static function duplicateAttachment(WP_Post $source, string $targetLang): int
+    {
         $newId = wp_insert_post([
             'post_type'      => 'attachment',
             'post_title'     => $source->post_title,
@@ -50,11 +176,11 @@ final class MediaTranslator
         ], true);
 
         if (is_wp_error($newId) || !$newId) {
-            return $attachmentId;
+            return (int) $source->ID;
         }
 
         foreach (self::ATTACHMENT_META_KEYS as $metaKey) {
-            $value = get_post_meta($attachmentId, $metaKey, true);
+            $value = get_post_meta($source->ID, $metaKey, true);
             if ($value !== '' && $value !== false && $value !== null) {
                 update_post_meta($newId, $metaKey, $value);
             }
@@ -62,72 +188,10 @@ final class MediaTranslator
 
         pll_set_post_language($newId, $targetLang);
 
-        $group           = pll_get_post_translations($attachmentId);
+        $group              = pll_get_post_translations($source->ID);
         $group[$targetLang] = $newId;
         pll_save_post_translations($group);
 
-        return $newId;
-    }
-
-    public static function rewriteContent(string $content, string $targetLang, string $sourceLang): array
-    {
-        if ($content === '' || !self::isMediaTranslated()) {
-            return ['content' => $content, 'translations' => []];
-        }
-
-        $translations = [];
-        $blocks       = parse_blocks($content);
-        $newBlocks    = self::walkBlocks($blocks, $targetLang, $sourceLang, $translations);
-        $newContent   = serialize_blocks($newBlocks);
-
-        foreach ($translations as $oldId => $newId) {
-            if ($oldId !== $newId) {
-                $newContent = str_replace("wp-image-{$oldId}", "wp-image-{$newId}", $newContent);
-            }
-        }
-
-        return ['content' => $newContent, 'translations' => $translations];
-    }
-
-    private static function walkBlocks(array $blocks, string $targetLang, string $sourceLang, array &$translations): array
-    {
-        foreach ($blocks as &$block) {
-            $name  = $block['blockName'] ?? null;
-            $attrs = $block['attrs'] ?? [];
-
-            if (in_array($name, ['core/image', 'core/cover', 'core/media-text'], true) && !empty($attrs['id'])) {
-                $attrs['id'] = self::resolve((int) $attrs['id'], $targetLang, $sourceLang, $translations);
-            }
-
-            if ($name === 'core/gallery' && !empty($attrs['ids']) && is_array($attrs['ids'])) {
-                $attrs['ids'] = array_map(
-                    fn ($id) => self::resolve((int) $id, $targetLang, $sourceLang, $translations),
-                    $attrs['ids']
-                );
-            }
-
-            $block['attrs'] = $attrs;
-
-            if (!empty($block['innerBlocks'])) {
-                $block['innerBlocks'] = self::walkBlocks($block['innerBlocks'], $targetLang, $sourceLang, $translations);
-            }
-        }
-
-        return $blocks;
-    }
-
-    private static function resolve(int $sourceId, string $targetLang, string $sourceLang, array &$translations): int
-    {
-        if ($sourceId <= 0) {
-            return $sourceId;
-        }
-        if (isset($translations[$sourceId])) {
-            return $translations[$sourceId];
-        }
-
-        $translated              = self::ensureTranslation($sourceId, $targetLang, $sourceLang);
-        $translations[$sourceId] = $translated;
-
-        return $translated;
+        return (int) $newId;
     }
 }
