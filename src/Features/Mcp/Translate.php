@@ -35,6 +35,14 @@ final class Translate
             return new WP_Error('forbidden', __('You cannot create posts.', 'spoko-enhanced-rest-api'), ['status' => 403]);
         }
 
+        $overrides = (array) ($input['overrides'] ?? []);
+        if (array_key_exists('status', $overrides)) {
+            $statusCheck = Posts::canCreate(['status' => $overrides['status']]);
+            if (is_wp_error($statusCheck)) {
+                return $statusCheck;
+            }
+        }
+
         return true;
     }
 

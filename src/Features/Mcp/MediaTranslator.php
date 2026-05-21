@@ -123,16 +123,24 @@ final class MediaTranslator
         return ['content' => $newContent, 'rewires' => $rewires];
     }
 
-    private static function walkContent(string $content, callable $resolve, array $idMap): string
+    // $idMap is by-reference because the resolve() closure populates it during walkBlocks(),
+    // and the str_replace pass below depends on the post-traversal contents.
+    private static function walkContent(string $content, callable $resolve, array &$idMap): string
     {
         $blocks     = parse_blocks($content);
         $newBlocks  = self::walkBlocks($blocks, $resolve);
         $newContent = serialize_blocks($newBlocks);
 
+        $replacements = [];
         foreach ($idMap as $oldId => $newId) {
             if ($oldId !== $newId) {
-                $newContent = str_replace("wp-image-{$oldId}", "wp-image-{$newId}", $newContent);
+                $replacements["wp-image-{$oldId}"] = "wp-image-{$newId}";
             }
+        }
+        // strtr does a single left-to-right pass, so chained rewrites (where a new ID
+        // collides with another translation's old ID) cannot double-replace.
+        if ($replacements !== []) {
+            $newContent = strtr($newContent, $replacements);
         }
 
         return $newContent;

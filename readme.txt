@@ -86,12 +86,16 @@ Configurable via admin panel:
 
 Registers WordPress 6.9 Abilities API endpoints for headless content workflows. Pair with [WordPress/mcp-adapter](https://github.com/WordPress/mcp-adapter) to expose them over MCP so AI tools (Claude Code, Cursor) and VS Code can manage content programmatically.
 
-Eleven abilities under category `spoko-content`:
+Sixteen abilities under category `spoko-content`:
 
-* `spoko/posts-create`, `posts-update`, `posts-delete` &mdash; CRUD on posts
-* `spoko/pages-create`, `pages-update`, `pages-delete` &mdash; CRUD on pages
+* `spoko/posts-get`, `pages-get` &mdash; single-item read with Rank Math SEO fields
+* `spoko/posts-list` &mdash; paginated post listing (capability-filtered: authors without `edit_others_posts` see public posts plus their own non-public)
+* `spoko/posts-create`, `posts-update`, `posts-delete` &mdash; CRUD on posts (with categories, tags, featured image, Rank Math SEO)
+* `spoko/pages-create`, `pages-update`, `pages-delete` &mdash; CRUD on pages (with parent validation, featured image, Rank Math SEO)
 * `spoko/terms-create`, `terms-update`, `terms-delete` &mdash; categories and tags
 * `spoko/translations-link`, `translations-unlink` &mdash; Polylang translation pairing (registered only when Polylang is active)
+* `spoko/posts-translate` &mdash; duplicate a post into a new language and translate referenced media (Polylang only)
+* `spoko/attachments-rewire` &mdash; backfill helper that rewires image references on an existing post to language-correct attachment copies (Polylang only)
 
 Each ability validates input/output via JSON Schema, enforces WordPress capabilities in `permission_callback` (status-aware for posts/pages), and carries MCP annotations (`readonly` / `destructive` / `idempotent`). The feature is toggleable from the admin settings page and silently no-ops on WordPress &lt; 6.9.
 
@@ -162,7 +166,7 @@ No, the plugin is optimized for performance and only adds minimal processing to 
 == Changelog ==
 
 = 1.2.0 =
-* Added: MCP Abilities feature &mdash; eleven Abilities API endpoints (posts/pages/terms CRUD + Polylang translation pairing) for headless content workflows
+* Added: MCP Abilities feature &mdash; sixteen Abilities API endpoints (read/list, posts/pages/terms CRUD with Rank Math SEO + featured images, Polylang translation pairing, post translation with media duplication, and attachment rewire) for headless content workflows
 * Added: Admin toggle "MCP Abilities" in Features Management
 * Feature: Status-aware capability checks on post/page create and update
 * Feature: Post-type guard prevents cross-post-type mutation
