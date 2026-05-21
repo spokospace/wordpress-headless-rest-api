@@ -29,7 +29,7 @@ final class Translate
             return new WP_Error('not_a_post', __('Source is not a post.', 'spoko-enhanced-rest-api'), ['status' => 404]);
         }
         if (!current_user_can('edit_post', $sourceId)) {
-            return new WP_Error('forbidden', __('You cannot read the source post.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            return new WP_Error('forbidden', __('You cannot edit the source post.', 'spoko-enhanced-rest-api'), ['status' => 403]);
         }
         if (!current_user_can('edit_posts')) {
             return new WP_Error('forbidden', __('You cannot create posts.', 'spoko-enhanced-rest-api'), ['status' => 403]);
@@ -155,7 +155,18 @@ final class Translate
         $overrides = (array) ($input['overrides'] ?? []);
 
         if (array_key_exists('featured_image_id', $overrides)) {
-            return $overrides['featured_image_id'] === null ? null : (int) $overrides['featured_image_id'];
+            if ($overrides['featured_image_id'] === null) {
+                return null;
+            }
+            $overrideId = (int) $overrides['featured_image_id'];
+            if (get_post_type($overrideId) !== 'attachment') {
+                return new WP_Error(
+                    'invalid_attachment',
+                    sprintf(__('Attachment %d does not exist.', 'spoko-enhanced-rest-api'), $overrideId),
+                    ['status' => 400]
+                );
+            }
+            return $overrideId;
         }
 
         $sourceThumb = (int) get_post_thumbnail_id($sourceId);

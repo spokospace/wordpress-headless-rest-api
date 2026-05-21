@@ -180,7 +180,6 @@ final class MediaTranslator
             'post_mime_type' => $source->post_mime_type,
             'post_status'    => 'inherit',
             'post_parent'    => 0,
-            'guid'           => $source->guid,
         ], true);
 
         if (is_wp_error($newId) || !$newId) {

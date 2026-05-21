@@ -67,6 +67,7 @@ final class Pages
         }
         if (array_key_exists('status', $input)
             && in_array((string) $input['status'], self::PUBLISH_STATUSES, true)
+            && !in_array((string) get_post_status($id), self::PUBLISH_STATUSES, true)
             && !current_user_can('publish_pages')
         ) {
             return new WP_Error('forbidden', __('You cannot transition a page to a published state.', 'spoko-enhanced-rest-api'), ['status' => 403]);
