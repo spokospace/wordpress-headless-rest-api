@@ -113,15 +113,32 @@ final class Read
         $perPage = max(1, min(100, (int) ($input['per_page'] ?? 20)));
         $page    = max(1, (int) ($input['page'] ?? 1));
 
+        $allowedStatuses = ['publish'];
+        if (current_user_can('edit_others_posts')) {
+            $allowedStatuses = array_merge($allowedStatuses, ['draft', 'pending', 'future']);
+        }
+        if (current_user_can('read_private_posts')) {
+            $allowedStatuses[] = 'private';
+        }
+        $requested = $input['status'] ?? $allowedStatuses;
+        $statuses  = array_values(array_intersect($requested, $allowedStatuses));
+        if (empty($statuses)) {
+            $statuses = ['publish'];
+        }
+
         $args = [
             'post_type'      => 'post',
-            'post_status'    => $input['status'] ?? ['publish', 'draft', 'pending', 'private', 'future'],
+            'post_status'    => $statuses,
             'posts_per_page' => $perPage,
             'paged'          => $page,
             'orderby'        => 'modified',
             'order'          => 'DESC',
             'no_found_rows'  => false,
+            'perm'           => 'readable',
         ];
+        if (array_diff($statuses, ['publish']) && !current_user_can('edit_others_posts')) {
+            $args['author'] = get_current_user_id();
+        }
         if (!empty($input['search'])) {
             $args['s'] = (string) $input['search'];
         }
@@ -135,6 +152,9 @@ final class Read
         $query = new WP_Query($args);
         $items = [];
         foreach ($query->posts as $post) {
+            if (!current_user_can('read_post', $post->ID)) {
+                continue;
+            }
             $items[] = [
                 'id'       => $post->ID,
                 'title'    => $post->post_title,
