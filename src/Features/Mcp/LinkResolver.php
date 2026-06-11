@@ -8,14 +8,12 @@ final class LinkResolver
 {
     private const LINKABLE_POST_TYPES = ['post', 'page'];
 
-    /**
-     * Resolve a target post into the language-correct counterpart for the source post.
-     *
-     * The Astro frontend at polo.blue serves /pl/... and /en/... paths; an English post
-     * must not link to a Polish target's URL even if the editor passed a PL post ID.
-     * We resolve via Polylang's translation pair (with a published-status guard) and
-     * fall back to the source target when no translation exists.
-     */
+    /** @var array<string, int|null> Request-scoped memo for postIdFromUrl. */
+    private static array $urlIdCache = [];
+
+    // polo.blue serves /pl/... and /en/... paths, so an EN post must not link
+    // to a PL permalink even when the editor passes a PL post ID. We swap to
+    // the same-language Polylang translation when one exists and is published.
     public static function resolveTarget(int $targetPostId, int $sourcePostId): array
     {
         $effectiveId  = $targetPostId;
@@ -26,7 +24,7 @@ final class LinkResolver
             $targetLang = (string) pll_get_post_language($targetPostId);
             if ($sourceLang !== '' && $targetLang !== '' && $sourceLang !== $targetLang) {
                 $candidate = (int) pll_get_post($targetPostId, $sourceLang);
-                if ($candidate > 0 && in_array(get_post_status($candidate), ['publish', 'private', 'future'], true)) {
+                if ($candidate > 0 && in_array(get_post_status($candidate), Posts::PUBLISH_STATUSES, true)) {
                     $effectiveId  = $candidate;
                     $resolvedFrom = $targetPostId;
                 }
@@ -48,54 +46,53 @@ final class LinkResolver
         ];
     }
 
-    /**
-     * Best-effort URL → post ID. Handles relative (`/pl/foo/`), absolute on WP host
-     * (`https://blog.polo.blue/foo/`), and absolute on the headless frontend
-     * (`https://polo.blue/pl/foo/`) by trying url_to_postid first and falling back
-     * to slug lookup on the last path segment.
-     */
     public static function postIdFromUrl(string $url): ?int
     {
         $url = trim($url);
         if ($url === '') {
             return null;
         }
+        if (array_key_exists($url, self::$urlIdCache)) {
+            return self::$urlIdCache[$url];
+        }
 
         $candidate = url_to_postid($url);
         if ($candidate > 0) {
-            return $candidate;
+            return self::$urlIdCache[$url] = $candidate;
         }
 
         $path = (string) wp_parse_url($url, PHP_URL_PATH);
         if ($path === '') {
-            return null;
+            return self::$urlIdCache[$url] = null;
         }
         $segments = array_values(array_filter(
             explode('/', $path),
             static fn ($s) => $s !== '' && !in_array($s, ['pl', 'en'], true)
         ));
         if (empty($segments)) {
-            return null;
+            return self::$urlIdCache[$url] = null;
         }
         $slug = end($segments);
 
         foreach (self::LINKABLE_POST_TYPES as $postType) {
             $post = get_page_by_path($slug, OBJECT, $postType);
             if ($post instanceof \WP_Post) {
-                return (int) $post->ID;
+                return self::$urlIdCache[$url] = (int) $post->ID;
             }
         }
 
-        return null;
+        return self::$urlIdCache[$url] = null;
     }
 
-    /**
-     * True if a URL points at this WP site or the configured headless frontend.
-     * Relative paths (`/foo/`, `foo/`) are treated as internal.
-     */
     public static function isInternalUrl(string $url): bool
     {
-        if ($url === '' || str_starts_with($url, '#') || str_starts_with($url, 'mailto:') || str_starts_with($url, 'tel:')) {
+        $url = trim($url);
+        if ($url === '' || str_starts_with($url, '#')) {
+            return false;
+        }
+        // Protocol-relative (//evil.com/x) and any scheme other than http/https
+        // (javascript:, data:, mailto:, tel:, …) is never "internal".
+        if (str_starts_with($url, '//') || preg_match('#^[a-z][a-z0-9+.\-]*:#i', $url) && !preg_match('#^https?://#i', $url)) {
             return false;
         }
         if (!preg_match('#^https?://#i', $url)) {

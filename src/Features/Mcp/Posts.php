@@ -8,7 +8,7 @@ use WP_Error;
 
 final class Posts
 {
-    private const PUBLISH_STATUSES = ['publish', 'private', 'future'];
+    public const PUBLISH_STATUSES = ['publish', 'private', 'future'];
 
     public static function register(): void
     {
