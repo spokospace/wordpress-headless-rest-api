@@ -33,7 +33,7 @@ final class AbilitiesFeature
             'spoko-content',
             [
                 'label'       => __('SPOKO content workflows', 'spoko-enhanced-rest-api'),
-                'description' => __('Headless content management: read/list/CRUD for posts/pages/terms, Rank Math SEO, featured images, and Polylang translation pairing.', 'spoko-enhanced-rest-api'),
+                'description' => __('Headless content management: read/list/CRUD for posts/pages/terms, Rank Math SEO, featured images, Polylang translation pairing, and internal-linking helpers.', 'spoko-enhanced-rest-api'),
             ]
         );
     }
@@ -48,6 +48,7 @@ final class AbilitiesFeature
         Posts::register();
         Pages::register();
         Terms::register();
+        Links::register();
 
         if (function_exists('pll_set_post_language') && function_exists('pll_save_post_translations')) {
             Translations::register();
