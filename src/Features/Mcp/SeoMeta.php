@@ -26,6 +26,11 @@ final class SeoMeta
         return defined('RANK_MATH_VERSION') || class_exists('RankMath\\Helper');
     }
 
+    public static function focusKeyword(int $postId): string
+    {
+        return (string) get_post_meta($postId, self::META_KEYS['focus_keyword'], true);
+    }
+
     public static function read(int $postId): array
     {
         $out = [];

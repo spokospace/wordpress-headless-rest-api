@@ -368,24 +368,19 @@ final class Links
 
         if (function_exists('pll_get_post_language')) {
             $sourceLang = (string) pll_get_post_language($sourceId);
-            if ($sourceLang !== '' && function_exists('PLL') && PLL() && PLL()->model) {
-                // Polylang filters posts_per_language by default; rely on the
-                // global pll_current_language manipulation via PLL parameter.
+            if ($sourceLang !== '') {
                 $args['lang'] = $sourceLang;
             }
         }
 
-        $query = new WP_Query($args);
-        $pool  = [];
+        $query     = new WP_Query($args);
+        $seoActive = SeoMeta::isActive();
+        $pool      = [];
         foreach ($query->posts as $candidate) {
-            $focusKeyword = '';
-            if (SeoMeta::isActive()) {
-                $focusKeyword = (string) get_post_meta($candidate->ID, 'rank_math_focus_keyword', true);
-            }
             $pool[] = [
                 'id'            => (int) $candidate->ID,
                 'title'         => (string) $candidate->post_title,
-                'focus_keyword' => $focusKeyword,
+                'focus_keyword' => $seoActive ? SeoMeta::focusKeyword((int) $candidate->ID) : '',
             ];
         }
 
@@ -530,11 +525,11 @@ final class Links
                             'target_post_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Post/page to link to. Resolved to same-language Polylang counterpart when available.'],
                             'href'           => ['type' => 'string', 'description' => 'Raw URL alternative to target_post_id. Use only for external links or when you intentionally want the URL to bypass translation resolution.'],
                             'occurrence'     => [
-                                'oneOf' => [
-                                    ['type' => 'string', 'enum' => ['first', 'all']],
-                                    ['type' => 'integer', 'minimum' => 1],
-                                ],
-                                'description' => 'first (default), all, or an integer N for "first N occurrences".',
+                                // WP's rest_validate_value_from_schema ignores oneOf/anyOf,
+                                // so type:[string,integer] is the safe contract here; PHP
+                                // coerces "first"/"all"/N/"3" in BlockLinker::occurrenceCount.
+                                'type'        => ['string', 'integer'],
+                                'description' => 'Accepts "first" (default), "all", or an integer N for "first N occurrences".',
                             ],
                             'rel'            => ['type' => 'string', 'description' => 'Space-separated rel tokens. Allowed: nofollow, noopener, noreferrer, ugc, sponsored.'],
                             'title'          => ['type' => 'string'],

@@ -20,9 +20,6 @@ final class BlockLinker
 
     private const SKIP_TAGS = ['a', 'code', 'kbd'];
 
-    /**
-     * @param array{anchor:string, href:string, rel?:string, title?:string, occurrence?:string|int} $args
-     */
     public static function insert(string $content, array $args): array
     {
         $anchor = trim((string) ($args['anchor'] ?? ''));
@@ -84,9 +81,6 @@ final class BlockLinker
         ];
     }
 
-    /**
-     * @param array{href?:string, target_post_id?:int, anchor?:string} $args
-     */
     public static function remove(string $content, array $args): array
     {
         $href      = (string) ($args['href'] ?? '');
@@ -107,10 +101,7 @@ final class BlockLinker
                     static function (array $m) use ($href, $targetId, $anchorReq, &$removed): string {
                         $attrs   = $m[1];
                         $inner   = $m[2];
-                        $hrefVal = '';
-                        if (preg_match('#\bhref\s*=\s*(["\'])(.*?)\1#i', $attrs, $hm)) {
-                            $hrefVal = html_entity_decode($hm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                        }
+                        $hrefVal = self::extractHref($attrs);
                         if ($hrefVal === '') {
                             return $m[0];
                         }
@@ -147,12 +138,6 @@ final class BlockLinker
         ];
     }
 
-    /**
-     * Return every anchor in linkable blocks with href, anchor text, and a
-     * best-effort target_post_id for internal links.
-     *
-     * @return list<array{href:string, anchor:string, is_internal:bool, target_post_id:?int, block_index:int}>
-     */
     public static function collect(string $content): array
     {
         $links     = [];
@@ -165,10 +150,10 @@ final class BlockLinker
                 $blockIdx++;
                 if (preg_match_all('#<a\b([^>]*)>(.*?)</a>#is', $html, $matches, PREG_SET_ORDER)) {
                     foreach ($matches as $m) {
-                        if (!preg_match('#\bhref\s*=\s*(["\'])(.*?)\1#i', $m[1], $hm)) {
+                        $href = self::extractHref($m[1]);
+                        if ($href === '') {
                             continue;
                         }
-                        $href     = html_entity_decode($hm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
                         $anchor   = trim(html_entity_decode(strip_tags($m[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
                         $internal = LinkResolver::isInternalUrl($href);
                         $links[]  = [
@@ -188,59 +173,66 @@ final class BlockLinker
         return $links;
     }
 
-    /**
-     * Scan linkable blocks for substrings matching $needles (case-insensitive,
-     * word-boundary), skipping text inside existing <a>/<code>. Used by suggest.
-     *
-     * @param list<array{title:string, target_post_id:int}> $needles
-     * @return list<array{anchor:string, target_post_id:int, block_index:int, occurrence_index:int}>
-     */
     public static function findMatches(string $content, array $needles): array
     {
         if (empty($needles)) {
             return [];
         }
 
-        $patterns = [];
+        // Sorting by title length desc + ordered alternation means PCRE prefers
+        // longer matches first ("iPhone 15" before "iPhone"). Same-title
+        // candidates collapse — last writer wins, but the lookup intentionally
+        // keeps the first-seen ID so input order is the tiebreaker.
+        $needleList = [];
         foreach ($needles as $needle) {
             $title = trim((string) ($needle['title'] ?? ''));
             $id    = (int) ($needle['target_post_id'] ?? 0);
             if ($title === '' || $id <= 0 || mb_strlen($title) < 3) {
                 continue;
             }
-            $patterns[] = [
-                'pattern' => '/(?<![\p{L}\p{N}_])' . preg_quote($title, '/') . '(?![\p{L}\p{N}_])/iu',
-                'id'      => $id,
-            ];
+            $needleList[] = ['title' => $title, 'id' => $id];
         }
-        if (empty($patterns)) {
+        if (empty($needleList)) {
             return [];
         }
+        usort($needleList, static fn ($a, $b) => mb_strlen($b['title']) <=> mb_strlen($a['title']));
 
-        $matches      = [];
-        $occurrences  = [];
-        $blockIdx     = -1;
-        $blocks       = parse_blocks($content);
+        $lookup = [];
+        $alts   = [];
+        foreach ($needleList as $entry) {
+            $key = mb_strtolower($entry['title']);
+            if (!isset($lookup[$key])) {
+                $lookup[$key] = $entry['id'];
+            }
+            $alts[] = preg_quote($entry['title'], '/');
+        }
+        $pattern = '/(?<![\p{L}\p{N}_])(?:' . implode('|', $alts) . ')(?![\p{L}\p{N}_])/iu';
+
+        $matches     = [];
+        $occurrences = [];
+        $blockIdx    = -1;
+        $blocks      = parse_blocks($content);
 
         self::walkLeafBlocks(
             $blocks,
-            static function (string $html) use ($patterns, &$matches, &$occurrences, &$blockIdx): string {
+            static function (string $html) use ($pattern, $lookup, &$matches, &$occurrences, &$blockIdx): string {
                 $blockIdx++;
                 self::transformText(
                     $html,
-                    static function (string $text) use ($patterns, &$matches, &$occurrences, $blockIdx): string {
-                        foreach ($patterns as $entry) {
-                            if (preg_match_all($entry['pattern'], $text, $mm)) {
-                                foreach ($mm[0] as $hit) {
-                                    $key                = $entry['id'];
-                                    $occurrences[$key]  = ($occurrences[$key] ?? 0) + 1;
-                                    $matches[]          = [
-                                        'anchor'           => $hit,
-                                        'target_post_id'   => $entry['id'],
-                                        'block_index'      => $blockIdx,
-                                        'occurrence_index' => $occurrences[$key],
-                                    ];
+                    static function (string $text) use ($pattern, $lookup, &$matches, &$occurrences, $blockIdx): string {
+                        if (preg_match_all($pattern, $text, $mm)) {
+                            foreach ($mm[0] as $hit) {
+                                $id = $lookup[mb_strtolower($hit)] ?? null;
+                                if ($id === null) {
+                                    continue;
                                 }
+                                $occurrences[$id] = ($occurrences[$id] ?? 0) + 1;
+                                $matches[]        = [
+                                    'anchor'           => $hit,
+                                    'target_post_id'   => $id,
+                                    'block_index'      => $blockIdx,
+                                    'occurrence_index' => $occurrences[$id],
+                                ];
                             }
                         }
 
@@ -255,12 +247,8 @@ final class BlockLinker
         return $matches;
     }
 
-    /**
-     * Walk parse_blocks tree, calling $transform on the leaf paragraph/list-item
-     * blocks' innerHTML. innerContent[0] is updated alongside innerHTML because
-     * serialize_blocks() reconstructs from innerContent and ignores innerHTML on
-     * leaf blocks; we keep both in sync to be safe across WP versions.
-     */
+    // serialize_blocks() reconstructs leaf blocks from innerContent and ignores
+    // innerHTML in some WP versions; we update both to stay safe across versions.
     private static function walkLeafBlocks(array $blocks, callable $transform): array
     {
         foreach ($blocks as &$block) {
@@ -289,11 +277,9 @@ final class BlockLinker
         return $blocks;
     }
 
-    /**
-     * Run $mutator on every "outside of skip-tags" text region of an HTML
-     * string. We split on raw tag boundaries and track depth of <a>/<code>/<kbd>
-     * so the mutator never touches text inside those.
-     */
+    // Splits on raw tag boundaries and tracks depth of <a>/<code>/<kbd> so the
+    // mutator never touches text inside those — prevents double-linking and
+    // accidental edits to code samples.
     private static function transformText(string $html, callable $mutator): string
     {
         $parts = preg_split('/(<[^>]+>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
@@ -334,6 +320,15 @@ final class BlockLinker
         }
 
         return $depth;
+    }
+
+    private static function extractHref(string $attrs): string
+    {
+        if (!preg_match('#\bhref\s*=\s*(["\'])(.*?)\1#i', $attrs, $hm)) {
+            return '';
+        }
+
+        return html_entity_decode($hm[2], ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     private static function occurrenceCount(int|string $occurrence): int
