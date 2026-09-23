@@ -32,6 +32,7 @@ Plugin enhances WordPress REST API with additional fields, optimizations, and re
   * Avatar URL
   * Author description
 * `featured_image_urls` - All registered image sizes with URLs
+* `featured_image_alt` - Alt text of the featured image from the media library (empty string when not set); also on categories
 * `relative_link` - Post URL relative to site root
 * `read_time` - Estimated reading time (e.g., "5 min read")
 * `categories_data` - Enhanced category information:

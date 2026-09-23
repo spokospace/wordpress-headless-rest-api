@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+use Spoko\EnhancedRestAPI\Helpers\ImageHelper;
 use Spoko\EnhancedRestAPI\Services\{ErrorLogger, TranslationCache};
 
 class PostFields
@@ -39,6 +40,11 @@ class PostFields
         register_rest_field($postType, 'featured_image_urls', [
             'get_callback' => [$this, 'getFeaturedImageUrls'],
             'schema' => ['description' => 'Featured image URLs', 'type' => 'object']
+        ]);
+
+        register_rest_field($postType, 'featured_image_alt', [
+            'get_callback' => [$this, 'getFeaturedImageAlt'],
+            'schema' => ['description' => 'Featured image alt text, empty when not set', 'type' => 'string']
         ]);
 
         register_rest_field($postType, 'relative_link', [
@@ -104,23 +110,18 @@ class PostFields
                 return null;
             }
 
-            $thumbnailId = get_post_thumbnail_id($post['id']);
-            $imageSizes = get_intermediate_image_sizes();
-            $imageUrls = [];
-
-            foreach ($imageSizes as $size) {
-                $imageData = wp_get_attachment_image_src($thumbnailId, $size);
-                $imageUrls[$size] = $imageData ? $imageData[0] : null;
-            }
-
-            $fullImage = wp_get_attachment_image_src($thumbnailId, 'full');
-            $imageUrls['full'] = $fullImage ? $fullImage[0] : null;
-
-            return $imageUrls;
+            return ImageHelper::urls(get_post_thumbnail_id($post['id']));
         } catch (\Exception $e) {
             $this->logger->logError('Error getting featured image URLs', ['post_id' => $post['id'], 'error' => $e->getMessage()]);
             return null;
         }
+    }
+
+    public function getFeaturedImageAlt(array $post): string
+    {
+        $thumbnailId = get_post_thumbnail_id($post['id']);
+
+        return $thumbnailId ? ImageHelper::alt($thumbnailId) : '';
     }
 
     public function getCategoriesData(array $post): array

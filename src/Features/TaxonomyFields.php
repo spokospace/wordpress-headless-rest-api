@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+use Spoko\EnhancedRestAPI\Helpers\ImageHelper;
 use Spoko\EnhancedRestAPI\Services\{ErrorLogger, TranslationCache};
 
 class TaxonomyFields
@@ -49,6 +50,11 @@ class TaxonomyFields
             register_rest_field($taxonomy, 'featured_image_urls', [
                 'get_callback' => [$this, 'getCategoryFeaturedImageUrls'],
                 'schema' => ['description' => 'Featured image URLs for category', 'type' => 'object']
+            ]);
+
+            register_rest_field($taxonomy, 'featured_image_alt', [
+                'get_callback' => [$this, 'getCategoryFeaturedImageAlt'],
+                'schema' => ['description' => 'Featured image alt text for category, empty when not set', 'type' => 'string']
             ]);
         }
 
@@ -135,18 +141,7 @@ class TaxonomyFields
                 return null;
             }
 
-            $imageSizes = get_intermediate_image_sizes();
-            $imageUrls = [];
-
-            foreach ($imageSizes as $size) {
-                $imageData = wp_get_attachment_image_src((int) $imageId, $size);
-                $imageUrls[$size] = $imageData ? $imageData[0] : null;
-            }
-
-            $fullImage = wp_get_attachment_image_src((int) $imageId, 'full');
-            $imageUrls['full'] = $fullImage ? $fullImage[0] : null;
-
-            return $imageUrls;
+            return ImageHelper::urls((int) $imageId);
         } catch (\Exception $e) {
             $this->logger->logError('Error getting category featured image URLs', [
                 'term_id' => $term['id'],
@@ -154,5 +149,12 @@ class TaxonomyFields
             ]);
             return null;
         }
+    }
+
+    public function getCategoryFeaturedImageAlt(array $term): string
+    {
+        $imageId = (int) get_term_meta($term['id'], 'featured_image', true);
+
+        return $imageId ? ImageHelper::alt($imageId) : '';
     }
 }

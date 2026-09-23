@@ -59,6 +59,7 @@ All custom endpoints use the `spoko/v1` namespace (following WordPress REST API 
 Posts and pages include additional fields:
 - `author_data` - Full author object with avatar
 - `featured_image_urls` - All image sizes
+- `featured_image_alt` - Media library alt text (`""` when unset); posts, pages and categories
 - `read_time` - Estimated reading time
 - `translations_data` - Polylang translations
 - `categories_data` / `tags_data` - Full taxonomy data
