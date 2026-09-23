@@ -19,7 +19,7 @@ final class Read
             'output_schema'       => self::postOutputSchema(),
             'permission_callback' => [self::class, 'canRead'],
             'execute_callback'    => [self::class, 'getPost'],
-            'meta'                => ['annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
+            'meta'                => ['mcp' => ['public' => true], 'annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
         ]);
 
         wp_register_ability('spoko/pages-get', [
@@ -30,7 +30,7 @@ final class Read
             'output_schema'       => self::pageOutputSchema(),
             'permission_callback' => [self::class, 'canRead'],
             'execute_callback'    => [self::class, 'getPage'],
-            'meta'                => ['annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
+            'meta'                => ['mcp' => ['public' => true], 'annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
         ]);
 
         wp_register_ability('spoko/posts-list', [
@@ -43,7 +43,7 @@ final class Read
                 ? true
                 : new WP_Error('forbidden', __('You cannot list posts.', 'spoko-enhanced-rest-api'), ['status' => 403]),
             'execute_callback'    => [self::class, 'listPosts'],
-            'meta'                => ['annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
+            'meta'                => ['mcp' => ['public' => true], 'annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
         ]);
     }
 

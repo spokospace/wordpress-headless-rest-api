@@ -88,7 +88,7 @@ Nineteen abilities under category `spoko-content`:
 | `spoko/posts-links-suggest` | `read_post` on the target ID | scans body for substrings matching titles of other published posts in the same Polylang language; returns anchor + target_url ready for `posts-links-apply` |
 | `spoko/posts-links-apply` | `edit_post` on the target ID | inserts/removes anchors via an operations list; auto-resolves `target_post_id` to the same-language translation; `dry_run=true` returns preview without saving |
 
-Each ability validates input/output via JSON Schema, enforces WordPress capabilities in `permission_callback`, and carries MCP annotations (`readonly` / `destructive` / `idempotent`). Toggleable from **SPOKO REST API → Features Management → MCP Abilities**. Silently no-ops on WordPress < 6.9.
+Each ability validates input/output via JSON Schema, enforces WordPress capabilities in `permission_callback`, and carries MCP annotations (`readonly` / `destructive` / `idempotent`). All abilities set `meta.mcp.public = true`, so the mcp-adapter default server (`mcp-adapter-discover-abilities` / `-execute-ability`) exposes them; the per-user capability checks still apply. Toggleable from **SPOKO REST API → Features Management → MCP Abilities**. Silently no-ops on WordPress < 6.9.
 
 ### Headless Mode (Optional)
 Complete headless WordPress functionality:

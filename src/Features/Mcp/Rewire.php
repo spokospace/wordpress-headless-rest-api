@@ -20,7 +20,7 @@ final class Rewire
             'output_schema'       => self::outputSchema(),
             'permission_callback' => [self::class, 'canRewire'],
             'execute_callback'    => [self::class, 'execute'],
-            'meta'                => ['annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => true]],
+            'meta'                => ['mcp' => ['public' => true], 'annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => true]],
         ]);
     }
 

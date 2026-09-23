@@ -49,7 +49,7 @@ final class Translations
                 return true;
             },
             'execute_callback'    => [self::class, 'link'],
-            'meta'                => ['annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => true]],
+            'meta'                => ['mcp' => ['public' => true], 'annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => true]],
         ]);
 
         wp_register_ability('spoko/translations-unlink', [
@@ -73,7 +73,7 @@ final class Translations
                 ? true
                 : new WP_Error('forbidden', __('You cannot edit this post.', 'spoko-enhanced-rest-api'), ['status' => 403]),
             'execute_callback'    => [self::class, 'unlink'],
-            'meta'                => ['annotations' => ['readonly' => false, 'destructive' => true, 'idempotent' => true]],
+            'meta'                => ['mcp' => ['public' => true], 'annotations' => ['readonly' => false, 'destructive' => true, 'idempotent' => true]],
         ]);
     }
 

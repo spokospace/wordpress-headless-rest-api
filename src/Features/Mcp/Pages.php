@@ -20,7 +20,7 @@ final class Pages
             'output_schema'       => self::idSchema(),
             'permission_callback' => [self::class, 'canCreate'],
             'execute_callback'    => [self::class, 'create'],
-            'meta'                => ['annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => false]],
+            'meta'                => ['mcp' => ['public' => true], 'annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => false]],
         ]);
 
         wp_register_ability('spoko/pages-update', [
@@ -31,7 +31,7 @@ final class Pages
             'output_schema'       => self::idSchema(),
             'permission_callback' => [self::class, 'canEdit'],
             'execute_callback'    => [self::class, 'update'],
-            'meta'                => ['annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => true]],
+            'meta'                => ['mcp' => ['public' => true], 'annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => true]],
         ]);
 
         wp_register_ability('spoko/pages-delete', [
@@ -42,7 +42,7 @@ final class Pages
             'output_schema'       => self::idSchema(),
             'permission_callback' => [self::class, 'canDelete'],
             'execute_callback'    => [self::class, 'delete'],
-            'meta'                => ['annotations' => ['readonly' => false, 'destructive' => true, 'idempotent' => true]],
+            'meta'                => ['mcp' => ['public' => true], 'annotations' => ['readonly' => false, 'destructive' => true, 'idempotent' => true]],
         ]);
     }
 
