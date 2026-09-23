@@ -12,7 +12,7 @@ final class Translate
     {
         wp_register_ability('spoko/posts-translate', [
             'label'               => __('Translate post', 'spoko-enhanced-rest-api'),
-            'description'         => __('Copy a post into a new language, link the pair via Polylang, and auto-translate referenced media (featured image + Gutenberg image/gallery/cover/media-text blocks) so the new post does not reference foreign-language attachments.', 'spoko-enhanced-rest-api'),
+            'description'         => __('Copy a post into a new language, link the pair via Polylang, and auto-translate referenced media (featured image + Gutenberg image/gallery/cover/media-text/video/audio/file blocks) so the new post does not reference foreign-language attachments. Title, content, excerpt and slug are copied; categories and tags are swapped for their target-language translations (untranslated ones are reported, not assigned). Rank Math SEO is language-specific and is not copied — pass overrides.seo.', 'spoko-enhanced-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::inputSchema(),
             'output_schema'       => self::outputSchema(),
@@ -98,13 +98,25 @@ final class Translate
             );
         }
 
+        // Every input check runs before wp_insert_post() so a rejected request never
+        // leaves an orphaned, unlinked copy behind.
+        $seo = (!empty($overrides['seo']) && is_array($overrides['seo'])) ? $overrides['seo'] : [];
+        if ($seo && ($error = SeoMeta::validate($seo))) {
+            return $error;
+        }
+
         $content = (string) ($overrides['content'] ?? $source->post_content);
         $mediaTranslations = [];
+
+        $featuredId = self::resolveFeaturedImage($input, $source->ID, $targetLang, $sourceLang, $duplicateMedia, $mediaTranslations);
+        if ($featuredId instanceof WP_Error) {
+            return $featuredId;
+        }
 
         if ($duplicateMedia && $content !== '') {
             $rewrite           = MediaTranslator::rewriteContent($content, $targetLang, $sourceLang);
             $content           = $rewrite['content'];
-            $mediaTranslations = $rewrite['translations'];
+            $mediaTranslations = $rewrite['translations'] + $mediaTranslations;
         }
 
         $args = [
@@ -116,15 +128,12 @@ final class Translate
             'post_name'    => (string) ($overrides['slug'] ?? $source->post_name),
         ];
 
-        $newId = wp_insert_post($args, true);
+        // wp_insert_post() unslashes its input; slash first so backslashes survive.
+        $newId = wp_insert_post(wp_slash($args), true);
         if (is_wp_error($newId)) {
             return $newId;
         }
 
-        $featuredId = self::resolveFeaturedImage($input, $source->ID, $targetLang, $sourceLang, $duplicateMedia, $mediaTranslations);
-        if ($featuredId instanceof WP_Error) {
-            return $featuredId;
-        }
         if ($featuredId !== null) {
             set_post_thumbnail($newId, $featuredId);
         }
@@ -134,6 +143,12 @@ final class Translate
         $group[$sourceLang] = $sourceId;
         $group[$targetLang] = $newId;
         pll_save_post_translations($group);
+
+        $untranslatedTerms = self::copyTerms($sourceId, (int) $newId, $targetLang);
+
+        if ($seo) {
+            SeoMeta::write((int) $newId, $seo);
+        }
 
         $report = [];
         foreach ($mediaTranslations as $oldId => $newAttId) {
@@ -145,9 +160,46 @@ final class Translate
         }
 
         return [
-            'id'                 => (int) $newId,
-            'media_translations' => $report,
+            'id'                    => (int) $newId,
+            'media_translations'    => $report,
+            'untranslated_term_ids' => $untranslatedTerms,
         ];
+    }
+
+    /**
+     * Assigns the source's categories and tags to the new post, swapped for their
+     * target-language translations. Returns source term IDs that have no
+     * translation and were therefore left off.
+     *
+     * @return list<int>
+     */
+    private static function copyTerms(int $sourceId, int $newId, string $targetLang): array
+    {
+        $untranslated = [];
+
+        foreach (['category', 'post_tag'] as $taxonomy) {
+            $termIds = wp_get_object_terms($sourceId, $taxonomy, ['fields' => 'ids']);
+            if (is_wp_error($termIds) || $termIds === []) {
+                continue;
+            }
+
+            $isTranslated = function_exists('pll_is_translated_taxonomy') && pll_is_translated_taxonomy($taxonomy);
+            $mapped       = [];
+            foreach (array_map('intval', $termIds) as $termId) {
+                $targetId = $isTranslated ? (int) pll_get_term($termId, $targetLang) : $termId;
+                if ($targetId > 0) {
+                    $mapped[] = $targetId;
+                } else {
+                    $untranslated[] = $termId;
+                }
+            }
+
+            if ($mapped !== []) {
+                wp_set_object_terms($newId, $mapped, $taxonomy);
+            }
+        }
+
+        return $untranslated;
     }
 
     private static function resolveFeaturedImage(array $input, int $sourceId, string $targetLang, string $sourceLang, bool $duplicateMedia, array &$mediaTranslations): int|null|WP_Error
@@ -202,6 +254,7 @@ final class Translate
                         'slug'              => ['type' => 'string'],
                         'status'            => ['type' => 'string', 'enum' => ['draft', 'publish', 'pending', 'private', 'future']],
                         'featured_image_id' => ['type' => ['integer', 'null'], 'minimum' => 1],
+                        'seo'               => SeoMeta::inputSchema(),
                     ],
                 ],
                 'duplicate_media' => [
@@ -229,6 +282,11 @@ final class Translate
                             'created'     => ['type' => 'boolean'],
                         ],
                     ],
+                ],
+                'untranslated_term_ids' => [
+                    'type'        => 'array',
+                    'items'       => ['type' => 'integer'],
+                    'description' => 'Source category/tag IDs with no translation in the target language; not assigned. Create the translated terms, then set them with posts-update.',
                 ],
             ],
         ];

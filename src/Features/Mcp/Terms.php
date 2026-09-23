@@ -72,7 +72,8 @@ final class Terms
             $args['parent'] = (int) $input['parent_id'];
         }
 
-        $result = wp_insert_term((string) $input['name'], (string) $input['taxonomy'], $args);
+        // wp_insert_term()/wp_update_term() unslash name and description.
+        $result = wp_insert_term(wp_slash((string) $input['name']), (string) $input['taxonomy'], wp_slash($args));
         if (is_wp_error($result)) {
             return $result;
         }
@@ -102,7 +103,7 @@ final class Terms
             return new WP_Error('no_updates', __('No fields provided to update.', 'spoko-enhanced-rest-api'), ['status' => 400]);
         }
 
-        $result = wp_update_term($id, $tax, $args);
+        $result = wp_update_term($id, $tax, wp_slash($args));
         if (is_wp_error($result)) {
             return $result;
         }

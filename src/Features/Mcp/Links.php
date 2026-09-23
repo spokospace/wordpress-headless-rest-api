@@ -204,7 +204,7 @@ final class Links
         $totalInsert  = 0;
         $totalRemove  = 0;
 
-        foreach ($operations as $index => $operation) {
+        foreach (self::orderNthInserts($operations) as $index => $operation) {
             if (!is_array($operation)) {
                 $report[] = ['index' => $index, 'skipped' => 'invalid_operation_shape'];
                 continue;
@@ -233,7 +233,9 @@ final class Links
         $postUpdated = false;
 
         if ($changed && !$dryRun) {
-            $result = wp_update_post(['ID' => $post->ID, 'post_content' => $content], true);
+            // wp_update_post() unslashes its input; slash first so backslashes in
+            // block attributes (<…) and code survive, as core's REST controller does.
+            $result = wp_update_post(wp_slash(['ID' => $post->ID, 'post_content' => $content]), true);
             if (is_wp_error($result)) {
                 return $result;
             }
@@ -254,6 +256,39 @@ final class Links
         }
 
         return $response;
+    }
+
+    /**
+     * Linking a match hides it from later counts (text inside <a> is skipped), which
+     * shifts the nth of every later hit of that anchor. Running each anchor's nth
+     * inserts highest-first keeps every nth pointing at the match suggest reported.
+     * Other operations keep their slots; keys stay the caller's operation indexes.
+     */
+    private static function orderNthInserts(array $operations): array
+    {
+        $slotsByAnchor = [];
+        foreach ($operations as $key => $operation) {
+            if (is_array($operation) && ($operation['op'] ?? '') === 'insert' && (int) ($operation['nth'] ?? 0) > 0) {
+                $slotsByAnchor[trim((string) ($operation['anchor'] ?? ''))][] = $key;
+            }
+        }
+
+        $sourceForSlot = [];
+        foreach ($slotsByAnchor as $slots) {
+            $sorted = $slots;
+            usort($sorted, static fn ($a, $b) => (int) $operations[$b]['nth'] <=> (int) $operations[$a]['nth']);
+            foreach ($slots as $i => $slot) {
+                $sourceForSlot[$slot] = $sorted[$i];
+            }
+        }
+
+        $ordered = [];
+        foreach (array_keys($operations) as $slot) {
+            $source           = $sourceForSlot[$slot] ?? $slot;
+            $ordered[$source] = $operations[$source];
+        }
+
+        return $ordered;
     }
 
     private static function applyInsert(\WP_Post $post, array $operation, string $content): array
@@ -298,6 +333,7 @@ final class Links
             'rel'        => (string) $rel,
             'title'      => (string) ($operation['title'] ?? ''),
             'occurrence' => $operation['occurrence'] ?? 'first',
+            'nth'        => $operation['nth'] ?? 0,
         ]);
 
         $report = [
@@ -331,10 +367,16 @@ final class Links
             return ['skipped' => 'invalid_target_post_id', 'removed' => 0, 'target_post_id' => $targetId];
         }
 
+        // insert() links to the same-language translation, so remove must match it too.
+        $targetIds = [];
+        if ($targetId > 0) {
+            $targetIds = array_unique([$targetId, (int) LinkResolver::resolveTarget($targetId, $post->ID)['id']]);
+        }
+
         $result = BlockLinker::remove($content, [
-            'href'           => $href,
-            'target_post_id' => $targetId,
-            'anchor'         => $anchorReq,
+            'href'            => $href,
+            'target_post_ids' => $targetIds,
+            'anchor'          => $anchorReq,
         ]);
 
         $report = ['removed' => $result['removed']];
@@ -494,7 +536,7 @@ final class Links
                             'target_title'     => ['type' => 'string'],
                             'target_url'       => ['type' => 'string'],
                             'block_index'      => ['type' => 'integer'],
-                            'occurrence_index' => ['type' => 'integer', 'description' => 'Pass this back to posts-links-apply.operations[].occurrence to target this exact match.'],
+                            'occurrence_index' => ['type' => 'integer', 'description' => 'Pass this back as posts-links-apply.operations[].nth to link exactly this match. Counts case-sensitive hits of this anchor in the current content; several nth inserts for one anchor may be sent in any order in one call.'],
                             'language'         => ['type' => ['string', 'null']],
                             'resolved_from'    => ['type' => ['integer', 'null'], 'description' => 'Set when the suggested target_post_id was redirected to a same-language Polylang translation.'],
                         ],
@@ -529,8 +571,9 @@ final class Links
                                 // so type:[string,integer] is the safe contract here; PHP
                                 // coerces "first"/"all"/N/"3" in BlockLinker::occurrenceCount.
                                 'type'        => ['string', 'integer'],
-                                'description' => 'Accepts "first" (default), "all", or an integer N for "first N occurrences".',
+                                'description' => 'Accepts "first" (default), "all", or an integer N for "first N occurrences". Ignored when nth is set.',
                             ],
+                            'nth'            => ['type' => 'integer', 'minimum' => 1, 'description' => 'Link only the Nth case-sensitive occurrence of anchor (the occurrence_index returned by posts-links-suggest).'],
                             'rel'            => ['type' => 'string', 'description' => 'Space-separated rel tokens. Allowed: nofollow, noopener, noreferrer, ugc, sponsored.'],
                             'title'          => ['type' => 'string'],
                         ],

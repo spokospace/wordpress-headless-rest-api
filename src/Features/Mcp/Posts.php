@@ -128,7 +128,8 @@ final class Posts
             $args['post_category'] = $catIds;
         }
 
-        $id = wp_insert_post($args, true);
+        // wp_insert_post() unslashes its input; slash first so backslashes survive.
+        $id = wp_insert_post(wp_slash($args), true);
         if (is_wp_error($id)) {
             return $id;
         }
@@ -201,7 +202,7 @@ final class Posts
 
         $id = (int) $input['id'];
         if (count($args) > 1) {
-            $result = wp_update_post($args, true);
+            $result = wp_update_post(wp_slash($args), true);
             if (is_wp_error($result)) {
                 return $result;
             }
