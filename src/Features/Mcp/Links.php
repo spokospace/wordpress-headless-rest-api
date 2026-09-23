@@ -27,7 +27,7 @@ final class Links
             'output_schema'       => self::listOutputSchema(),
             'permission_callback' => [self::class, 'canRead'],
             'execute_callback'    => [self::class, 'listLinks'],
-            'meta'                => ['annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
+            'meta'                => ['mcp' => ['public' => true], 'annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
         ]);
 
         wp_register_ability('spoko/posts-links-suggest', [
@@ -38,7 +38,7 @@ final class Links
             'output_schema'       => self::suggestOutputSchema(),
             'permission_callback' => [self::class, 'canRead'],
             'execute_callback'    => [self::class, 'suggest'],
-            'meta'                => ['annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
+            'meta'                => ['mcp' => ['public' => true], 'annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
         ]);
 
         wp_register_ability('spoko/posts-links-apply', [
@@ -49,7 +49,7 @@ final class Links
             'output_schema'       => self::applyOutputSchema(),
             'permission_callback' => [self::class, 'canEdit'],
             'execute_callback'    => [self::class, 'apply'],
-            'meta'                => ['annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => false]],
+            'meta'                => ['mcp' => ['public' => true], 'annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => false]],
         ]);
     }
 

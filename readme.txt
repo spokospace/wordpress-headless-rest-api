@@ -100,7 +100,7 @@ Nineteen abilities under category `spoko-content`:
 * `spoko/posts-links-suggest` &mdash; scan for substrings matching titles of other published posts in the same Polylang language; returns ready-to-apply anchor + target_url
 * `spoko/posts-links-apply` &mdash; insert/remove anchors via an operations list; auto-resolves `target_post_id` to the same-language translation; `dry_run=true` returns preview without saving
 
-Each ability validates input/output via JSON Schema, enforces WordPress capabilities in `permission_callback` (status-aware for posts/pages), and carries MCP annotations (`readonly` / `destructive` / `idempotent`). The feature is toggleable from the admin settings page and silently no-ops on WordPress &lt; 6.9.
+Each ability validates input/output via JSON Schema, enforces WordPress capabilities in `permission_callback` (status-aware for posts/pages), and carries MCP annotations (`readonly` / `destructive` / `idempotent`). All abilities set `meta.mcp.public = true` so the mcp-adapter default server exposes them. The feature is toggleable from the admin settings page and silently no-ops on WordPress &lt; 6.9.
 
 **Headless Mode (Optional)**
 

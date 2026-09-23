@@ -18,7 +18,7 @@ final class Translate
             'output_schema'       => self::outputSchema(),
             'permission_callback' => [self::class, 'canTranslate'],
             'execute_callback'    => [self::class, 'execute'],
-            'meta'                => ['annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => false]],
+            'meta'                => ['mcp' => ['public' => true], 'annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => false]],
         ]);
     }
 
