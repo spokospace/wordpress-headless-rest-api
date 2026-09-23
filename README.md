@@ -82,7 +82,7 @@ Nineteen abilities under category `spoko-content`:
 | `spoko/terms-delete` | same | |
 | `spoko/translations-link` | `edit_posts` + `edit_post` on every input ID | additive; rejects multi-group fusion, duplicate post IDs, and language-slot conflicts; validates language codes against Polylang |
 | `spoko/translations-unlink` | `edit_post` on the target ID | |
-| `spoko/posts-translate` | `edit_post` on source + `edit_posts` (plus `publish_posts` when `overrides.status` is publish/private/future) | duplicates source into a new language, links via Polylang, optionally translates referenced media |
+| `spoko/posts-translate` | `edit_post` on source + `edit_posts` (plus `publish_posts` when `overrides.status` is publish/private/future) | duplicates source into a new language, links via Polylang, maps categories/tags to their target-language translations, optionally translates referenced media; SEO via `overrides.seo` |
 | `spoko/attachments-rewire` | `edit_post` on the target post | rewires existing image references to language-correct attachment copies; backfill helper for posts that pre-date media translation |
 | `spoko/posts-links-list` | `read_post` on the target ID | audits every `<a>` in paragraphs/list-items; returns href, anchor, is_internal, target_post_id |
 | `spoko/posts-links-suggest` | `read_post` on the target ID | scans body for substrings matching titles of other published posts in the same Polylang language; returns anchor + target_url ready for `posts-links-apply` |

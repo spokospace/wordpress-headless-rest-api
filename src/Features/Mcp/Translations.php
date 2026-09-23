@@ -115,7 +115,9 @@ final class Translations
         $distinctGroups = [];
         foreach ($inputMap as $postId) {
             $existing = pll_get_post_translations($postId);
-            if (empty($existing)) {
+            // Polylang reports an ungrouped post that has a language as [lang => itself];
+            // that is not a group, and fingerprinting it would 409 every ordinary pairing.
+            if (count($existing) <= 1) {
                 continue;
             }
             ksort($existing);
@@ -172,7 +174,7 @@ final class Translations
 
     public static function unlink(array $input): array|WP_Error
     {
-        if (!function_exists('pll_save_post_translations') || !function_exists('pll_get_post_language')) {
+        if (!function_exists('PLL') || !function_exists('pll_get_post_language')) {
             return new WP_Error('no_polylang', __('Polylang is not active.', 'spoko-enhanced-rest-api'));
         }
 
@@ -182,7 +184,10 @@ final class Translations
             return new WP_Error('no_language', __('Post has no language assigned.', 'spoko-enhanced-rest-api'));
         }
 
-        pll_save_post_translations([(string) $lang => $postId]);
+        // Not pll_save_post_translations([lang => id]): save_translations() calls
+        // delete_translation() on every *other* member, dissolving the rest of the
+        // group while leaving this post in it. delete_translation() detaches only this post.
+        PLL()->model->post->delete_translation($postId);
 
         return ['id' => $postId];
     }

@@ -94,7 +94,7 @@ Nineteen abilities under category `spoko-content`:
 * `spoko/pages-create`, `pages-update`, `pages-delete` &mdash; CRUD on pages (with parent validation, featured image, Rank Math SEO)
 * `spoko/terms-create`, `terms-update`, `terms-delete` &mdash; categories and tags
 * `spoko/translations-link`, `translations-unlink` &mdash; Polylang translation pairing (registered only when Polylang is active)
-* `spoko/posts-translate` &mdash; duplicate a post into a new language and translate referenced media (Polylang only)
+* `spoko/posts-translate` &mdash; duplicate a post into a new language, map its categories/tags to target-language translations, and translate referenced media (Polylang only)
 * `spoko/attachments-rewire` &mdash; backfill helper that rewires image references on an existing post to language-correct attachment copies (Polylang only)
 * `spoko/posts-links-list` &mdash; audit every anchor in a post or page (paragraphs/list-items only)
 * `spoko/posts-links-suggest` &mdash; scan for substrings matching titles of other published posts in the same Polylang language; returns ready-to-apply anchor + target_url

@@ -20,6 +20,11 @@ final class BlockLinker
 
     private const SKIP_TAGS = ['a', 'code', 'kbd'];
 
+    // Shared by insert() and findMatches(): occurrence_index is only meaningful
+    // if both agree on what a word boundary is.
+    private const WORD_BEFORE = '(?<![\p{L}\p{N}_])';
+    private const WORD_AFTER  = '(?![\p{L}\p{N}_])';
+
     public static function insert(string $content, array $args): array
     {
         $anchor = trim((string) ($args['anchor'] ?? ''));
@@ -28,7 +33,9 @@ final class BlockLinker
             return ['content' => $content, 'inserted' => 0];
         }
 
-        $needed = self::occurrenceCount($args['occurrence'] ?? 'first');
+        // nth (1-based) links exactly one match; otherwise occurrence links the first N.
+        $nth    = max(0, (int) ($args['nth'] ?? 0));
+        $needed = $nth > 0 ? 1 : self::occurrenceCount($args['occurrence'] ?? 'first');
         if ($needed <= 0) {
             return ['content' => $content, 'inserted' => 0];
         }
@@ -36,42 +43,38 @@ final class BlockLinker
         $rel        = isset($args['rel']) ? (string) $args['rel'] : '';
         $titleAttr  = isset($args['title']) ? (string) $args['title'] : '';
         $inserted   = 0;
-        $pattern    = '/(?<![\p{L}\p{N}_])' . preg_quote($anchor, '/') . '(?![\p{L}\p{N}_])/u';
+        $seen       = 0;
+        $pattern    = self::anchorPattern($anchor);
 
-        $blocks    = parse_blocks($content);
-        $newBlocks = self::walkLeafBlocks(
-            $blocks,
-            static function (string $html) use ($pattern, &$needed, &$inserted, $href, $rel, $titleAttr): string {
-                return self::transformText(
-                    $html,
-                    static function (string $text) use ($pattern, &$needed, &$inserted, $href, $rel, $titleAttr): string {
-                        if ($needed <= 0) {
-                            return $text;
+        $newBlocks = self::mapTextNodes(
+            $content,
+            static function (string $text) use ($pattern, $nth, &$needed, &$inserted, &$seen, $href, $rel, $titleAttr): string {
+                if ($needed <= 0) {
+                    return $text;
+                }
+
+                return preg_replace_callback(
+                    $pattern,
+                    static function ($match) use ($nth, &$needed, &$inserted, &$seen, $href, $rel, $titleAttr): string {
+                        $seen++;
+                        if ($needed <= 0 || ($nth > 0 && $seen !== $nth)) {
+                            return $match[0];
+                        }
+                        $needed--;
+                        $inserted++;
+
+                        $attrs = sprintf(' href="%s"', esc_url($href));
+                        if ($rel !== '') {
+                            $attrs .= sprintf(' rel="%s"', esc_attr($rel));
+                        }
+                        if ($titleAttr !== '') {
+                            $attrs .= sprintf(' title="%s"', esc_attr($titleAttr));
                         }
 
-                        return preg_replace_callback(
-                            $pattern,
-                            static function ($match) use (&$needed, &$inserted, $href, $rel, $titleAttr): string {
-                                if ($needed <= 0) {
-                                    return $match[0];
-                                }
-                                $needed--;
-                                $inserted++;
-
-                                $attrs = sprintf(' href="%s"', esc_url($href));
-                                if ($rel !== '') {
-                                    $attrs .= sprintf(' rel="%s"', esc_attr($rel));
-                                }
-                                if ($titleAttr !== '') {
-                                    $attrs .= sprintf(' title="%s"', esc_attr($titleAttr));
-                                }
-
-                                return '<a' . $attrs . '>' . $match[0] . '</a>';
-                            },
-                            $text
-                        ) ?? $text;
-                    }
-                );
+                        return '<a' . $attrs . '>' . $match[0] . '</a>';
+                    },
+                    $text
+                ) ?? $text;
             }
         );
 
@@ -84,10 +87,10 @@ final class BlockLinker
     public static function remove(string $content, array $args): array
     {
         $href      = (string) ($args['href'] ?? '');
-        $targetId  = (int) ($args['target_post_id'] ?? 0);
+        $targetIds = array_filter(array_map('intval', (array) ($args['target_post_ids'] ?? [])));
         $anchorReq = trim((string) ($args['anchor'] ?? ''));
 
-        if ($href === '' && $targetId <= 0) {
+        if ($href === '' && $targetIds === []) {
             return ['content' => $content, 'removed' => 0];
         }
 
@@ -95,10 +98,10 @@ final class BlockLinker
         $blocks    = parse_blocks($content);
         $newBlocks = self::walkLeafBlocks(
             $blocks,
-            static function (string $html) use ($href, $targetId, $anchorReq, &$removed): string {
+            static function (string $html) use ($href, $targetIds, $anchorReq, &$removed): string {
                 return preg_replace_callback(
                     '#<a\b([^>]*)>(.*?)</a>#is',
-                    static function (array $m) use ($href, $targetId, $anchorReq, &$removed): string {
+                    static function (array $m) use ($href, $targetIds, $anchorReq, &$removed): string {
                         $attrs   = $m[1];
                         $inner   = $m[2];
                         $hrefVal = self::extractHref($attrs);
@@ -108,9 +111,10 @@ final class BlockLinker
 
                         $hrefHit   = $href !== '' && $hrefVal === $href;
                         $targetHit = false;
-                        if (!$hrefHit && $targetId > 0) {
-                            $resolved  = LinkResolver::postIdFromUrl($hrefVal);
-                            $targetHit = $resolved === $targetId;
+                        // External links never resolve to a local post: postIdFromUrl's slug
+                        // fallback would otherwise match https://other.site/…/<local-slug>.
+                        if (!$hrefHit && $targetIds !== [] && LinkResolver::isInternalUrl($hrefVal)) {
+                            $targetHit = in_array(LinkResolver::postIdFromUrl($hrefVal), $targetIds, true);
                         }
                         if (!$hrefHit && !$targetHit) {
                             return $m[0];
@@ -141,13 +145,11 @@ final class BlockLinker
     public static function collect(string $content): array
     {
         $links     = [];
-        $blockIdx  = -1;
         $blocks    = parse_blocks($content);
 
         self::walkLeafBlocks(
             $blocks,
-            static function (string $html) use (&$links, &$blockIdx): string {
-                $blockIdx++;
+            static function (string $html, int $blockIdx) use (&$links): string {
                 if (preg_match_all('#<a\b([^>]*)>(.*?)</a>#is', $html, $matches, PREG_SET_ORDER)) {
                     foreach ($matches as $m) {
                         $href = self::extractHref($m[1]);
@@ -206,71 +208,110 @@ final class BlockLinker
             }
             $alts[] = preg_quote($entry['title'], '/');
         }
-        $pattern = '/(?<![\p{L}\p{N}_])(?:' . implode('|', $alts) . ')(?![\p{L}\p{N}_])/iu';
+        $pattern = '/' . self::WORD_BEFORE . '(?:' . implode('|', $alts) . ')' . self::WORD_AFTER . '/iu';
 
-        $matches     = [];
-        $occurrences = [];
-        $blockIdx    = -1;
-        $blocks      = parse_blocks($content);
+        // One walk; both passes below run over the collected text nodes in memory.
+        $nodes = [];
+        self::mapTextNodes($content, static function (string $text, int $blockIdx) use (&$nodes): string {
+            $nodes[] = [$text, $blockIdx];
 
-        self::walkLeafBlocks(
-            $blocks,
-            static function (string $html) use ($pattern, $lookup, &$matches, &$occurrences, &$blockIdx): string {
-                $blockIdx++;
-                self::transformText(
-                    $html,
-                    static function (string $text) use ($pattern, $lookup, &$matches, &$occurrences, $blockIdx): string {
-                        if (preg_match_all($pattern, $text, $mm)) {
-                            foreach ($mm[0] as $hit) {
-                                $id = $lookup[mb_strtolower($hit)] ?? null;
-                                if ($id === null) {
-                                    continue;
-                                }
-                                $occurrences[$id] = ($occurrences[$id] ?? 0) + 1;
-                                $matches[]        = [
-                                    'anchor'           => $hit,
-                                    'target_post_id'   => $id,
-                                    'block_index'      => $blockIdx,
-                                    'occurrence_index' => $occurrences[$id],
-                                ];
-                            }
-                        }
+            return $text;
+        });
 
-                        return $text;
-                    }
-                );
-
-                return $html;
+        // occurrence_index must mean what insert(nth) counts: case-sensitive,
+        // word-bounded hits of this exact anchor string. The alternation is
+        // case-insensitive and prefers longer titles, so its own order differs.
+        $indexByAnchor = [];
+        $result        = [];
+        foreach ($nodes as $seq => [$text, $blockIdx]) {
+            if (!preg_match_all($pattern, $text, $mm, PREG_OFFSET_CAPTURE)) {
+                continue;
             }
-        );
+            foreach ($mm[0] as [$hit, $offset]) {
+                $id = $lookup[mb_strtolower($hit)] ?? null;
+                if ($id === null) {
+                    continue;
+                }
+                $indexByAnchor[$hit] ??= self::occurrencePositions($nodes, $hit);
+                $index = $indexByAnchor[$hit][$seq][$offset] ?? null;
+                if ($index === null) {
+                    continue;
+                }
+                $result[] = [
+                    'anchor'           => $hit,
+                    'target_post_id'   => $id,
+                    'block_index'      => $blockIdx,
+                    'occurrence_index' => $index,
+                ];
+            }
+        }
 
-        return $matches;
+        return $result;
     }
 
-    // serialize_blocks() reconstructs leaf blocks from innerContent and ignores
-    // innerHTML in some WP versions; we update both to stay safe across versions.
-    private static function walkLeafBlocks(array $blocks, callable $transform): array
+    /**
+     * 1-based index of each case-sensitive hit of $anchor, keyed [node seq][byte offset].
+     *
+     * @param list<array{0:string,1:int}> $nodes
+     * @return array<int, array<int, int>>
+     */
+    private static function occurrencePositions(array $nodes, string $anchor): array
+    {
+        $pattern   = self::anchorPattern($anchor);
+        $positions = [];
+        $n         = 0;
+        foreach ($nodes as $seq => [$text]) {
+            if (preg_match_all($pattern, $text, $mm, PREG_OFFSET_CAPTURE)) {
+                foreach ($mm[0] as [, $offset]) {
+                    $positions[$seq][$offset] = ++$n;
+                }
+            }
+        }
+
+        return $positions;
+    }
+
+    private static function anchorPattern(string $anchor): string
+    {
+        return '/' . self::WORD_BEFORE . preg_quote($anchor, '/') . self::WORD_AFTER . '/u';
+    }
+
+    // Maps every linkable text node (leaf block text outside <a>/<code>/<kbd>).
+    // insert() and findMatches() both go through here, so they visit nodes in the same order.
+    private static function mapTextNodes(string $content, callable $map): array
+    {
+        return self::walkLeafBlocks(
+            parse_blocks($content),
+            static fn (string $html, int $blockIdx): string => self::transformText(
+                $html,
+                static fn (string $text): string => $map($text, $blockIdx)
+            )
+        );
+    }
+
+    // Transforms each HTML chunk of innerContent separately: a list-item with a
+    // nested list has chunks like ['<li>Text', null, '</li>'], so a transform of the
+    // joined innerHTML could not be written back. innerHTML is rebuilt from the
+    // chunks because serialize_blocks() reads innerContent, not innerHTML.
+    private static function walkLeafBlocks(array $blocks, callable $transform, int &$blockIdx = -1): array
     {
         foreach ($blocks as &$block) {
             $name = $block['blockName'] ?? null;
 
-            if (in_array($name, self::LEAF_BLOCK_NAMES, true)) {
-                $html = (string) ($block['innerHTML'] ?? '');
-                if ($html !== '') {
-                    $newHtml             = $transform($html);
-                    $block['innerHTML']  = $newHtml;
-                    if (isset($block['innerContent']) && is_array($block['innerContent'])) {
-                        foreach ($block['innerContent'] as $i => $chunk) {
-                            if (is_string($chunk) && $chunk === $html) {
-                                $block['innerContent'][$i] = $newHtml;
-                            }
-                        }
+            if (in_array($name, self::LEAF_BLOCK_NAMES, true) && (string) ($block['innerHTML'] ?? '') !== '') {
+                $blockIdx++;
+                $chunks = $block['innerContent'];
+                foreach ($chunks as $i => $chunk) {
+                    if (is_string($chunk) && $chunk !== '') {
+                        $chunks[$i] = $transform($chunk, $blockIdx);
                     }
                 }
+                $block['innerContent'] = $chunks;
+                $block['innerHTML']    = implode('', array_filter($chunks, 'is_string'));
             }
 
             if (!empty($block['innerBlocks'])) {
-                $block['innerBlocks'] = self::walkLeafBlocks($block['innerBlocks'], $transform);
+                $block['innerBlocks'] = self::walkLeafBlocks($block['innerBlocks'], $transform, $blockIdx);
             }
         }
 

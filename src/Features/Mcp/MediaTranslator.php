@@ -14,6 +14,17 @@ final class MediaTranslator
         '_wp_attachment_image_alt',
     ];
 
+    /** Block attribute holding the attachment ID (or list of IDs) per core media block. */
+    private const MEDIA_ID_ATTRS = [
+        'core/image'      => 'id',
+        'core/cover'      => 'id',
+        'core/video'      => 'id',
+        'core/audio'      => 'id',
+        'core/file'       => 'id',
+        'core/media-text' => 'mediaId',
+        'core/gallery'    => 'ids',
+    ];
+
     public static function isMediaTranslated(): bool
     {
         return function_exists('pll_is_translated_post_type')
@@ -124,26 +135,21 @@ final class MediaTranslator
     }
 
     // $idMap is by-reference because the resolve() closure populates it during walkBlocks(),
-    // and the str_replace pass below depends on the post-traversal contents.
+    // and the wp-image-N rewrite below depends on the post-traversal contents.
     private static function walkContent(string $content, callable $resolve, array &$idMap): string
     {
         $blocks     = parse_blocks($content);
         $newBlocks  = self::walkBlocks($blocks, $resolve);
         $newContent = serialize_blocks($newBlocks);
 
-        $replacements = [];
-        foreach ($idMap as $oldId => $newId) {
-            if ($oldId !== $newId) {
-                $replacements["wp-image-{$oldId}"] = "wp-image-{$newId}";
-            }
-        }
-        // strtr does a single left-to-right pass, so chained rewrites (where a new ID
-        // collides with another translation's old ID) cannot double-replace.
-        if ($replacements !== []) {
-            $newContent = strtr($newContent, $replacements);
-        }
-
-        return $newContent;
+        // Match whole IDs only: a plain 'wp-image-12' key would also rewrite the
+        // prefix of 'wp-image-123'. A single callback pass also means chained
+        // rewrites (a new ID equal to another translation's old ID) cannot double-replace.
+        return preg_replace_callback(
+            '/\bwp-image-(\d+)\b/',
+            static fn (array $m): string => 'wp-image-' . ($idMap[(int) $m[1]] ?? (int) $m[1]),
+            $newContent
+        ) ?? $newContent;
     }
 
     private static function walkBlocks(array $blocks, callable $resolve): array
@@ -152,12 +158,12 @@ final class MediaTranslator
             $name  = $block['blockName'] ?? null;
             $attrs = $block['attrs'] ?? [];
 
-            if (in_array($name, ['core/image', 'core/cover', 'core/media-text'], true) && !empty($attrs['id'])) {
-                $attrs['id'] = $resolve((int) $attrs['id']);
-            }
-
-            if ($name === 'core/gallery' && !empty($attrs['ids']) && is_array($attrs['ids'])) {
-                $attrs['ids'] = array_map(static fn ($id) => $resolve((int) $id), $attrs['ids']);
+            // Freeform (classic) chunks have a null blockName.
+            $key = $name !== null ? (self::MEDIA_ID_ATTRS[$name] ?? null) : null;
+            if ($key !== null && !empty($attrs[$key])) {
+                $attrs[$key] = is_array($attrs[$key])
+                    ? array_map(static fn ($id) => $resolve((int) $id), $attrs[$key])
+                    : $resolve((int) $attrs[$key]);
             }
 
             $block['attrs'] = $attrs;
@@ -172,7 +178,8 @@ final class MediaTranslator
 
     private static function duplicateAttachment(WP_Post $source, string $targetLang): int
     {
-        $newId = wp_insert_post([
+        // wp_insert_post() and update_post_meta() unslash their input.
+        $newId = wp_insert_post(wp_slash([
             'post_type'      => 'attachment',
             'post_title'     => $source->post_title,
             'post_content'   => $source->post_content,
@@ -180,7 +187,7 @@ final class MediaTranslator
             'post_mime_type' => $source->post_mime_type,
             'post_status'    => 'inherit',
             'post_parent'    => 0,
-        ], true);
+        ]), true);
 
         if (is_wp_error($newId) || !$newId) {
             return (int) $source->ID;
@@ -189,7 +196,7 @@ final class MediaTranslator
         foreach (self::ATTACHMENT_META_KEYS as $metaKey) {
             $value = get_post_meta($source->ID, $metaKey, true);
             if ($value !== '' && $value !== false && $value !== null) {
-                update_post_meta($newId, $metaKey, $value);
+                update_post_meta($newId, $metaKey, wp_slash($value));
             }
         }
 

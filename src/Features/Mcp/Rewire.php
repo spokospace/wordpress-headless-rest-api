@@ -14,7 +14,7 @@ final class Rewire
     {
         wp_register_ability('spoko/attachments-rewire', [
             'label'               => __('Rewire attachments to post language', 'spoko-enhanced-rest-api'),
-            'description'         => __('Backfill an existing post or page so featured image and Gutenberg image/gallery/cover/media-text block attachment IDs match the post\'s Polylang language. Untagged attachments are assigned the post\'s language in place; cross-language attachments are swapped for the matching language translation (created on demand, sharing the underlying file). Use this on posts that were created before posts-translate existed.', 'spoko-enhanced-rest-api'),
+            'description'         => __('Backfill an existing post or page so featured image and Gutenberg image/gallery/cover/media-text/video/audio/file block attachment IDs match the post\'s Polylang language. Untagged attachments are assigned the post\'s language in place; cross-language attachments are swapped for the matching language translation (created on demand, sharing the underlying file). Use this on posts that were created before posts-translate existed.', 'spoko-enhanced-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::inputSchema(),
             'output_schema'       => self::outputSchema(),
@@ -83,10 +83,10 @@ final class Rewire
 
         $postUpdated = false;
         if ($contentResult['content'] !== $post->post_content) {
-            $update = wp_update_post([
+            $update = wp_update_post(wp_slash([
                 'ID'           => $postId,
                 'post_content' => $contentResult['content'],
-            ], true);
+            ]), true);
             if (is_wp_error($update)) {
                 return $update;
             }

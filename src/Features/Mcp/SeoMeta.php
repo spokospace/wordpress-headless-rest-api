@@ -112,7 +112,8 @@ final class SeoMeta
                 continue;
             }
 
-            update_post_meta($postId, $metaKey, (string) $value);
+            // update_post_meta() unslashes the value.
+            update_post_meta($postId, $metaKey, wp_slash((string) $value));
         }
     }
 
