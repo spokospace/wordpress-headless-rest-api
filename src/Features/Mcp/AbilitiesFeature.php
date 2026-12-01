@@ -8,6 +8,9 @@ final class AbilitiesFeature
 {
     public const OPTION_ENABLED = 'spoko_rest_mcp_abilities_enabled';
 
+    /** Abilities API category shared with Spoko Content Editor for MCP. */
+    public const CATEGORY = 'spoko-content';
+
     public function register(): void
     {
         if (!self::isEnabled()) {
@@ -25,12 +28,14 @@ final class AbilitiesFeature
 
     public function registerCategory(): void
     {
-        if (!function_exists('wp_register_ability_category')) {
+        // Spoko Content Editor for MCP registers the same category. Whichever plugin runs first registers it; the
+        // other skips, since registering it twice makes WordPress log a _doing_it_wrong notice on every request.
+        if (!function_exists('wp_register_ability_category') || wp_has_ability_category(self::CATEGORY)) {
             return;
         }
 
         wp_register_ability_category(
-            'spoko-content',
+            self::CATEGORY,
             [
                 'label'       => __('SPOKO content workflows', 'spoko-enhanced-rest-api'),
                 'description' => __('Headless content management: read/list/CRUD for posts/pages/terms, Rank Math SEO, featured images, Polylang translation pairing, and internal-linking helpers.', 'spoko-enhanced-rest-api'),
