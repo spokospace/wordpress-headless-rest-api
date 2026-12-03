@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+use Spoko\EnhancedRestAPI\Helpers\ImageHelper;
 use Spoko\EnhancedRestAPI\Services\{ErrorLogger, GA4Client};
 use WP_REST_Request;
 use WP_REST_Response;
@@ -212,9 +213,7 @@ class GA4PopularPosts
             'pageviews' => $pageviews,
             'featured_media' => $featuredImageId ?: 0,
             'featured_image_urls' => $this->getFeaturedImageUrls($post->ID),
-            'featured_image_alt' => $featuredImageId
-                ? get_post_meta($featuredImageId, '_wp_attachment_image_alt', true)
-                : '',
+            'featured_image_alt' => $featuredImageId ? ImageHelper::alt($featuredImageId) : '',
             'excerpt' => [
                 'rendered' => apply_filters('the_excerpt', get_the_excerpt($post))
             ],
@@ -261,23 +260,7 @@ class GA4PopularPosts
             return null;
         }
 
-        $thumbnailId = get_post_thumbnail_id($postId);
-        $imageSizes = get_intermediate_image_sizes();
-        $imageUrls = [];
-
-        foreach ($imageSizes as $size) {
-            $imageData = wp_get_attachment_image_src($thumbnailId, $size);
-            if ($imageData) {
-                $imageUrls[$size] = $imageData[0];
-            }
-        }
-
-        $fullImage = wp_get_attachment_image_src($thumbnailId, 'full');
-        if ($fullImage) {
-            $imageUrls['full'] = $fullImage[0];
-        }
-
-        return $imageUrls;
+        return ImageHelper::urls(get_post_thumbnail_id($postId), dropMissing: true);
     }
 
     /**

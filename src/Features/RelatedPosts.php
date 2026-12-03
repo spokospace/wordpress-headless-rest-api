@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+use Spoko\EnhancedRestAPI\Helpers\ImageHelper;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_Term_Query;
@@ -115,23 +116,7 @@ class RelatedPosts
             return null;
         }
 
-        $thumbnail_id = get_post_thumbnail_id($post_id);
-        $image_sizes = get_intermediate_image_sizes();
-        $image_urls = [];
-
-        foreach ($image_sizes as $size) {
-            $image_data = wp_get_attachment_image_src($thumbnail_id, $size);
-            if ($image_data) {
-                $image_urls[$size] = $image_data[0];
-            }
-        }
-
-        $full_image = wp_get_attachment_image_src($thumbnail_id, 'full');
-        if ($full_image) {
-            $image_urls['full'] = $full_image[0];
-        }
-
-        return $image_urls;
+        return ImageHelper::urls(get_post_thumbnail_id($post_id), dropMissing: true);
     }
 
     private function getCategoriesData(int $post_id): array
@@ -161,7 +146,7 @@ class RelatedPosts
                 'date' => ($date = get_post_datetime($post)) ? $date->format('c') : null,
                 'featured_media' => $featured_image_id,
                 'featured_image_urls' => $this->getFeaturedImageUrls($post->ID),
-                'featured_image_alt' => get_post_meta($featured_image_id, '_wp_attachment_image_alt', true),
+                'featured_image_alt' => $featured_image_id ? ImageHelper::alt($featured_image_id) : '',
                 'excerpt' => ['rendered' => apply_filters('the_excerpt', get_the_excerpt($post))],
                 'categories_data' => $this->getCategoriesData($post->ID)
             ];
