@@ -13,8 +13,8 @@ final class Posts
     public static function register(): void
     {
         wp_register_ability('spoko/posts-create', [
-            'label'               => __('Create post', 'spoko-enhanced-rest-api'),
-            'description'         => __('Create a WordPress post with title, content, status, slug, and optional category/tag IDs.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Create post', 'spoko-headless-rest-api'),
+            'description'         => __('Create a WordPress post with title, content, status, slug, and optional category/tag IDs.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::createInputSchema(),
             'output_schema'       => self::idSchema(),
@@ -24,8 +24,8 @@ final class Posts
         ]);
 
         wp_register_ability('spoko/posts-update', [
-            'label'               => __('Update post', 'spoko-enhanced-rest-api'),
-            'description'         => __('Update an existing post by ID. Only provided fields are changed.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Update post', 'spoko-headless-rest-api'),
+            'description'         => __('Update an existing post by ID. Only provided fields are changed.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::updateInputSchema(),
             'output_schema'       => self::idSchema(),
@@ -35,8 +35,8 @@ final class Posts
         ]);
 
         wp_register_ability('spoko/posts-delete', [
-            'label'               => __('Delete post', 'spoko-enhanced-rest-api'),
-            'description'         => __('Move a post to trash, or permanently delete with force=true.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Delete post', 'spoko-headless-rest-api'),
+            'description'         => __('Move a post to trash, or permanently delete with force=true.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::deleteInputSchema(),
             'output_schema'       => self::idSchema(),
@@ -53,24 +53,24 @@ final class Posts
 
         return current_user_can($cap)
             ? true
-            : new WP_Error('forbidden', __('You cannot create posts with this status.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            : new WP_Error('forbidden', __('You cannot create posts with this status.', 'spoko-headless-rest-api'), ['status' => 403]);
     }
 
     public static function canEdit(array $input): bool|WP_Error
     {
         $id = (int) ($input['id'] ?? 0);
         if (get_post_type($id) !== 'post') {
-            return new WP_Error('not_a_post', __('Target is not a post.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_a_post', __('Target is not a post.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
         if (!current_user_can('edit_post', $id)) {
-            return new WP_Error('forbidden', __('You cannot edit this post.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            return new WP_Error('forbidden', __('You cannot edit this post.', 'spoko-headless-rest-api'), ['status' => 403]);
         }
         if (array_key_exists('status', $input)
             && in_array((string) $input['status'], self::PUBLISH_STATUSES, true)
             && !in_array((string) get_post_status($id), self::PUBLISH_STATUSES, true)
             && !current_user_can('publish_posts')
         ) {
-            return new WP_Error('forbidden', __('You cannot transition a post to a published state.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            return new WP_Error('forbidden', __('You cannot transition a post to a published state.', 'spoko-headless-rest-api'), ['status' => 403]);
         }
 
         return true;
@@ -80,12 +80,12 @@ final class Posts
     {
         $id = (int) ($input['id'] ?? 0);
         if (get_post_type($id) !== 'post') {
-            return new WP_Error('not_a_post', __('Target is not a post.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_a_post', __('Target is not a post.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
 
         return current_user_can('delete_post', $id)
             ? true
-            : new WP_Error('forbidden', __('You cannot delete this post.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            : new WP_Error('forbidden', __('You cannot delete this post.', 'spoko-headless-rest-api'), ['status' => 403]);
     }
 
     public static function create(array $input): array|WP_Error
@@ -197,7 +197,7 @@ final class Posts
         }
 
         if (count($args) === 1 && !$hasTagUpdate && !$hasFeaturedUpdate && !$seo) {
-            return new WP_Error('no_updates', __('No fields provided to update.', 'spoko-enhanced-rest-api'), ['status' => 400]);
+            return new WP_Error('no_updates', __('No fields provided to update.', 'spoko-headless-rest-api'), ['status' => 400]);
         }
 
         $id = (int) $input['id'];
@@ -239,7 +239,7 @@ final class Posts
 
         $result = wp_delete_post($id, $force);
         if (!$result) {
-            return new WP_Error('delete_failed', __('Could not delete post.', 'spoko-enhanced-rest-api'));
+            return new WP_Error('delete_failed', __('Could not delete post.', 'spoko-headless-rest-api'));
         }
 
         return ['id' => $id];
@@ -250,7 +250,7 @@ final class Posts
         if (get_post_type($id) !== 'attachment') {
             return new WP_Error(
                 'invalid_attachment',
-                sprintf(__('Attachment %d does not exist.', 'spoko-enhanced-rest-api'), $id),
+                sprintf(__('Attachment %d does not exist.', 'spoko-headless-rest-api'), $id),
                 ['status' => 400]
             );
         }
@@ -265,7 +265,7 @@ final class Posts
                 return new WP_Error(
                     'invalid_term_id',
                     sprintf(
-                        __('Term %1$d does not exist in taxonomy "%2$s".', 'spoko-enhanced-rest-api'),
+                        __('Term %1$d does not exist in taxonomy "%2$s".', 'spoko-headless-rest-api'),
                         (int) $id,
                         $taxonomy
                     ),

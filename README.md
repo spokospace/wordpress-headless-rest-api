@@ -1,4 +1,6 @@
-# SPOKO Enhanced WP REST API
+# Spoko Headless REST API
+
+Formerly *SPOKO Enhanced WP REST API*. The REST namespace (`spoko/v1`), field names and `spoko_rest_*` options did not change with the name.
 
 Plugin enhances WordPress REST API with additional fields, optimizations, relative URL support, and GA4 Popular Posts integration. Designed specifically for headless WordPress setups (Headless CMS) where WordPress serves as a backend API, while the frontend is built with modern frameworks like Astro, Next.js, Nuxt, or any other JavaScript framework.
 
@@ -88,7 +90,7 @@ Nineteen abilities under category `spoko-content`:
 | `spoko/posts-links-suggest` | `read_post` on the target ID | scans body for substrings matching titles of other published posts in the same Polylang language; returns anchor + target_url ready for `posts-links-apply` |
 | `spoko/posts-links-apply` | `edit_post` on the target ID | inserts/removes anchors via an operations list; auto-resolves `target_post_id` to the same-language translation; `dry_run=true` returns preview without saving |
 
-Each ability validates input/output via JSON Schema, enforces WordPress capabilities in `permission_callback`, and carries MCP annotations (`readonly` / `destructive` / `idempotent`). All abilities set `meta.mcp.public = true`, so the mcp-adapter default server (`mcp-adapter-discover-abilities` / `-execute-ability`) exposes them; the per-user capability checks still apply. Toggleable from **SPOKO REST API → Features Management → MCP Abilities**. Silently no-ops on WordPress < 6.9.
+Each ability validates input/output via JSON Schema, enforces WordPress capabilities in `permission_callback`, and carries MCP annotations (`readonly` / `destructive` / `idempotent`). All abilities set `meta.mcp.public = true`, so the mcp-adapter default server (`mcp-adapter-discover-abilities` / `-execute-ability`) exposes them; the per-user capability checks still apply. Toggleable from **Headless REST API → Features Management → MCP Abilities**. Silently no-ops on WordPress < 6.9.
 
 ### Headless Mode (Optional)
 Complete headless WordPress functionality:
@@ -311,7 +313,7 @@ To use the GA4 Popular Posts feature, you need to configure Google Analytics 4 a
 6. Click "Add"
 
 ### 4. Configure Plugin
-1. Go to WordPress Admin → SPOKO REST API
+1. Go to WordPress Admin → Headless REST API
 2. Find "GA4 Popular Posts" section
 3. Enable the feature
 4. Enter your GA4 Property ID (numeric, e.g., `123456789`)

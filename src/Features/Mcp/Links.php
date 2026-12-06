@@ -20,8 +20,8 @@ final class Links
     public static function register(): void
     {
         wp_register_ability('spoko/posts-links-list', [
-            'label'               => __('List internal links in post', 'spoko-enhanced-rest-api'),
-            'description'         => __('Audit every <a> in a post or page (paragraphs and list items only). Returns href, anchor text, whether it is internal, and a best-effort target_post_id resolved against the post slug — useful before suggesting more internal links.', 'spoko-enhanced-rest-api'),
+            'label'               => __('List internal links in post', 'spoko-headless-rest-api'),
+            'description'         => __('Audit every <a> in a post or page (paragraphs and list items only). Returns href, anchor text, whether it is internal, and a best-effort target_post_id resolved against the post slug — useful before suggesting more internal links.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::listInputSchema(),
             'output_schema'       => self::listOutputSchema(),
@@ -31,8 +31,8 @@ final class Links
         ]);
 
         wp_register_ability('spoko/posts-links-suggest', [
-            'label'               => __('Suggest internal linking opportunities', 'spoko-enhanced-rest-api'),
-            'description'         => __('Scan a post for substrings (word-boundary, case-insensitive) matching titles of other published posts/pages in the same Polylang language, skipping headings, code blocks, and text already inside an <a>. Returns candidate anchors with target_post_id, language-correct relative URL, and occurrence index so you can pass them straight to posts-links-apply.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Suggest internal linking opportunities', 'spoko-headless-rest-api'),
+            'description'         => __('Scan a post for substrings (word-boundary, case-insensitive) matching titles of other published posts/pages in the same Polylang language, skipping headings, code blocks, and text already inside an <a>. Returns candidate anchors with target_post_id, language-correct relative URL, and occurrence index so you can pass them straight to posts-links-apply.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::suggestInputSchema(),
             'output_schema'       => self::suggestOutputSchema(),
@@ -42,8 +42,8 @@ final class Links
         ]);
 
         wp_register_ability('spoko/posts-links-apply', [
-            'label'               => __('Apply internal link edits', 'spoko-enhanced-rest-api'),
-            'description'         => __('Insert and/or remove <a> tags in a post body via a list of operations. target_post_id is automatically resolved to the same-language Polylang counterpart (so an EN post links to the EN translation of the target). dry_run=true returns the diff and counts without saving. Headings, code blocks, captions and existing links are never touched.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Apply internal link edits', 'spoko-headless-rest-api'),
+            'description'         => __('Insert and/or remove <a> tags in a post body via a list of operations. target_post_id is automatically resolved to the same-language Polylang counterpart (so an EN post links to the EN translation of the target). dry_run=true returns the diff and counts without saving. Headings, code blocks, captions and existing links are never touched.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::applyInputSchema(),
             'output_schema'       => self::applyOutputSchema(),
@@ -57,10 +57,10 @@ final class Links
     {
         $id = (int) ($input['post_id'] ?? 0);
         if (!in_array(get_post_type($id), self::ALLOWED_POST_TYPES, true)) {
-            return new WP_Error('not_supported', __('Target must be a post or page.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_supported', __('Target must be a post or page.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
         if (!current_user_can('read_post', $id)) {
-            return new WP_Error('forbidden', __('You cannot read this post.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            return new WP_Error('forbidden', __('You cannot read this post.', 'spoko-headless-rest-api'), ['status' => 403]);
         }
 
         return true;
@@ -70,10 +70,10 @@ final class Links
     {
         $id = (int) ($input['post_id'] ?? 0);
         if (!in_array(get_post_type($id), self::ALLOWED_POST_TYPES, true)) {
-            return new WP_Error('not_supported', __('Target must be a post or page.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_supported', __('Target must be a post or page.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
         if (!current_user_can('edit_post', $id)) {
-            return new WP_Error('forbidden', __('You cannot edit this post.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            return new WP_Error('forbidden', __('You cannot edit this post.', 'spoko-headless-rest-api'), ['status' => 403]);
         }
 
         return true;
@@ -83,7 +83,7 @@ final class Links
     {
         $post = get_post((int) $input['post_id']);
         if (!$post) {
-            return new WP_Error('not_found', __('Post does not exist.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_found', __('Post does not exist.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
 
         return ['links' => BlockLinker::collect($post->post_content)];
@@ -93,7 +93,7 @@ final class Links
     {
         $post = get_post((int) $input['post_id']);
         if (!$post) {
-            return new WP_Error('not_found', __('Post does not exist.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_found', __('Post does not exist.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
 
         $limit          = max(1, min(100, (int) ($input['limit'] ?? self::SUGGEST_DEFAULT_LIMIT)));
@@ -189,12 +189,12 @@ final class Links
     {
         $post = get_post((int) $input['post_id']);
         if (!$post) {
-            return new WP_Error('not_found', __('Post does not exist.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_found', __('Post does not exist.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
 
         $operations = $input['operations'] ?? [];
         if (!is_array($operations) || empty($operations)) {
-            return new WP_Error('no_operations', __('At least one operation is required.', 'spoko-enhanced-rest-api'), ['status' => 400]);
+            return new WP_Error('no_operations', __('At least one operation is required.', 'spoko-headless-rest-api'), ['status' => 400]);
         }
 
         $dryRun       = (bool) ($input['dry_run'] ?? false);

@@ -11,8 +11,8 @@ final class Translate
     public static function register(): void
     {
         wp_register_ability('spoko/posts-translate', [
-            'label'               => __('Translate post', 'spoko-enhanced-rest-api'),
-            'description'         => __('Copy a post into a new language, link the pair via Polylang, and auto-translate referenced media (featured image + Gutenberg image/gallery/cover/media-text/video/audio/file blocks) so the new post does not reference foreign-language attachments. Title, content, excerpt and slug are copied; categories and tags are swapped for their target-language translations (untranslated ones are reported, not assigned). Rank Math SEO is language-specific and is not copied — pass overrides.seo.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Translate post', 'spoko-headless-rest-api'),
+            'description'         => __('Copy a post into a new language, link the pair via Polylang, and auto-translate referenced media (featured image + Gutenberg image/gallery/cover/media-text/video/audio/file blocks) so the new post does not reference foreign-language attachments. Title, content, excerpt and slug are copied; categories and tags are swapped for their target-language translations (untranslated ones are reported, not assigned). Rank Math SEO is language-specific and is not copied — pass overrides.seo.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::inputSchema(),
             'output_schema'       => self::outputSchema(),
@@ -26,13 +26,13 @@ final class Translate
     {
         $sourceId = (int) ($input['source_id'] ?? 0);
         if (get_post_type($sourceId) !== 'post') {
-            return new WP_Error('not_a_post', __('Source is not a post.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_a_post', __('Source is not a post.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
         if (!current_user_can('edit_post', $sourceId)) {
-            return new WP_Error('forbidden', __('You cannot edit the source post.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            return new WP_Error('forbidden', __('You cannot edit the source post.', 'spoko-headless-rest-api'), ['status' => 403]);
         }
         if (!current_user_can('edit_posts')) {
-            return new WP_Error('forbidden', __('You cannot create posts.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            return new WP_Error('forbidden', __('You cannot create posts.', 'spoko-headless-rest-api'), ['status' => 403]);
         }
 
         $overrides = (array) ($input['overrides'] ?? []);
@@ -55,7 +55,7 @@ final class Translate
             || !function_exists('pll_get_post_translations')
             || !function_exists('pll_get_post_language')
         ) {
-            return new WP_Error('no_polylang', __('Polylang is not active.', 'spoko-enhanced-rest-api'));
+            return new WP_Error('no_polylang', __('Polylang is not active.', 'spoko-headless-rest-api'));
         }
 
         $sourceId  = (int) $input['source_id'];
@@ -67,7 +67,7 @@ final class Translate
         if (!in_array($targetLang, $registeredLanguages, true)) {
             return new WP_Error(
                 'unknown_language',
-                sprintf(__('Language "%s" is not registered in Polylang.', 'spoko-enhanced-rest-api'), $targetLang),
+                sprintf(__('Language "%s" is not registered in Polylang.', 'spoko-headless-rest-api'), $targetLang),
                 ['status' => 400, 'registered' => $registeredLanguages]
             );
         }
@@ -77,14 +77,14 @@ final class Translate
         if (!$sourceLang) {
             return new WP_Error(
                 'source_no_language',
-                __('Source post has no Polylang language assigned. Assign one before translating.', 'spoko-enhanced-rest-api'),
+                __('Source post has no Polylang language assigned. Assign one before translating.', 'spoko-headless-rest-api'),
                 ['status' => 400]
             );
         }
         if ($sourceLang === $targetLang) {
             return new WP_Error(
                 'same_language',
-                __('Source and target languages are identical.', 'spoko-enhanced-rest-api'),
+                __('Source and target languages are identical.', 'spoko-headless-rest-api'),
                 ['status' => 400]
             );
         }
@@ -93,7 +93,7 @@ final class Translate
         if ($existingTranslation > 0) {
             return new WP_Error(
                 'translation_exists',
-                sprintf(__('Source post already has a "%s" translation (post %d). Use posts-update to modify it.', 'spoko-enhanced-rest-api'), $targetLang, $existingTranslation),
+                sprintf(__('Source post already has a "%s" translation (post %d). Use posts-update to modify it.', 'spoko-headless-rest-api'), $targetLang, $existingTranslation),
                 ['status' => 409, 'existing_id' => $existingTranslation]
             );
         }
@@ -214,7 +214,7 @@ final class Translate
             if (get_post_type($overrideId) !== 'attachment') {
                 return new WP_Error(
                     'invalid_attachment',
-                    sprintf(__('Attachment %d does not exist.', 'spoko-enhanced-rest-api'), $overrideId),
+                    sprintf(__('Attachment %d does not exist.', 'spoko-headless-rest-api'), $overrideId),
                     ['status' => 400]
                 );
             }

@@ -37,8 +37,8 @@ final class AbilitiesFeature
         wp_register_ability_category(
             self::CATEGORY,
             [
-                'label'       => __('SPOKO content workflows', 'spoko-enhanced-rest-api'),
-                'description' => __('Headless content management: read/list/CRUD for posts/pages/terms, Rank Math SEO, featured images, Polylang translation pairing, and internal-linking helpers.', 'spoko-enhanced-rest-api'),
+                'label'       => __('SPOKO content workflows', 'spoko-headless-rest-api'),
+                'description' => __('Headless content management: read/list/CRUD for posts/pages/terms, Rank Math SEO, featured images, Polylang translation pairing, and internal-linking helpers.', 'spoko-headless-rest-api'),
             ]
         );
     }

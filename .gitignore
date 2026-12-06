@@ -1,0 +1,7 @@
+# Local Claude Code permissions (machine-specific paths)
+.claude/settings.local.json
+
+# Release zips built by bin/release.sh
+dist/
+
+/vendor/

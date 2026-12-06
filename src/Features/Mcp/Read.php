@@ -12,8 +12,8 @@ final class Read
     public static function register(): void
     {
         wp_register_ability('spoko/posts-get', [
-            'label'               => __('Get post', 'spoko-enhanced-rest-api'),
-            'description'         => __('Fetch a single post with title, content, excerpt, taxonomies, featured image, and Rank Math SEO fields — everything needed to recommend excerpt or SEO copy.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Get post', 'spoko-headless-rest-api'),
+            'description'         => __('Fetch a single post with title, content, excerpt, taxonomies, featured image, and Rank Math SEO fields — everything needed to recommend excerpt or SEO copy.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::idSchema(),
             'output_schema'       => self::postOutputSchema(),
@@ -23,8 +23,8 @@ final class Read
         ]);
 
         wp_register_ability('spoko/pages-get', [
-            'label'               => __('Get page', 'spoko-enhanced-rest-api'),
-            'description'         => __('Fetch a single page with title, content, excerpt, parent, featured image, and Rank Math SEO fields.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Get page', 'spoko-headless-rest-api'),
+            'description'         => __('Fetch a single page with title, content, excerpt, parent, featured image, and Rank Math SEO fields.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::idSchema(),
             'output_schema'       => self::pageOutputSchema(),
@@ -34,14 +34,14 @@ final class Read
         ]);
 
         wp_register_ability('spoko/posts-list', [
-            'label'               => __('List posts', 'spoko-enhanced-rest-api'),
-            'description'         => __('Paginated listing of posts with optional search/status/category/tag filters. Returns id, title, excerpt, status, and modified date for browsing.', 'spoko-enhanced-rest-api'),
+            'label'               => __('List posts', 'spoko-headless-rest-api'),
+            'description'         => __('Paginated listing of posts with optional search/status/category/tag filters. Returns id, title, excerpt, status, and modified date for browsing.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::listInputSchema(),
             'output_schema'       => self::listOutputSchema(),
             'permission_callback' => static fn () => current_user_can('edit_posts')
                 ? true
-                : new WP_Error('forbidden', __('You cannot list posts.', 'spoko-enhanced-rest-api'), ['status' => 403]),
+                : new WP_Error('forbidden', __('You cannot list posts.', 'spoko-headless-rest-api'), ['status' => 403]),
             'execute_callback'    => [self::class, 'listPosts'],
             'meta'                => ['mcp' => ['public' => true], 'annotations' => ['readonly' => true, 'destructive' => false, 'idempotent' => true]],
         ]);
@@ -51,12 +51,12 @@ final class Read
     {
         $id = (int) ($input['id'] ?? 0);
         if (!get_post($id)) {
-            return new WP_Error('not_found', __('Post does not exist.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_found', __('Post does not exist.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
 
         return current_user_can('read_post', $id)
             ? true
-            : new WP_Error('forbidden', __('You cannot read this post.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            : new WP_Error('forbidden', __('You cannot read this post.', 'spoko-headless-rest-api'), ['status' => 403]);
     }
 
     public static function getPost(array $input): array|WP_Error
@@ -64,7 +64,7 @@ final class Read
         $id   = (int) $input['id'];
         $post = get_post($id);
         if (!$post || $post->post_type !== 'post') {
-            return new WP_Error('not_a_post', __('Target is not a post.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_a_post', __('Target is not a post.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
 
         return [
@@ -89,7 +89,7 @@ final class Read
         $id   = (int) $input['id'];
         $post = get_post($id);
         if (!$post || $post->post_type !== 'page') {
-            return new WP_Error('not_a_page', __('Target is not a page.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_a_page', __('Target is not a page.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
 
         return [

@@ -1,4 +1,4 @@
-# SPOKO Enhanced WP REST API
+# Spoko Headless REST API
 
 WordPress plugin that extends the REST API for headless CMS architecture. Used to power [polo.blue](https://polo.blue) blog built with Astro framework.
 
@@ -107,7 +107,7 @@ class MyFeature
 
 ## Configuration
 
-All features can be toggled via WordPress admin panel: **SPOKO REST API** menu.
+All features can be toggled via WordPress admin panel: **Headless REST API** menu.
 
 Options are stored with prefix `spoko_rest_*`:
 - `spoko_rest_menus_enabled`

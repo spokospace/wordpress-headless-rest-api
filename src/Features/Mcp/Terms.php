@@ -13,8 +13,8 @@ final class Terms
     public static function register(): void
     {
         wp_register_ability('spoko/terms-create', [
-            'label'               => __('Create term', 'spoko-enhanced-rest-api'),
-            'description'         => __('Create a category or tag.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Create term', 'spoko-headless-rest-api'),
+            'description'         => __('Create a category or tag.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::createInputSchema(),
             'output_schema'       => self::idSchema(),
@@ -24,8 +24,8 @@ final class Terms
         ]);
 
         wp_register_ability('spoko/terms-update', [
-            'label'               => __('Update term', 'spoko-enhanced-rest-api'),
-            'description'         => __('Update name/slug/description/parent of a category or tag.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Update term', 'spoko-headless-rest-api'),
+            'description'         => __('Update name/slug/description/parent of a category or tag.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::updateInputSchema(),
             'output_schema'       => self::idSchema(),
@@ -35,8 +35,8 @@ final class Terms
         ]);
 
         wp_register_ability('spoko/terms-delete', [
-            'label'               => __('Delete term', 'spoko-enhanced-rest-api'),
-            'description'         => __('Delete a category or tag.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Delete term', 'spoko-headless-rest-api'),
+            'description'         => __('Delete a category or tag.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::deleteInputSchema(),
             'output_schema'       => self::idSchema(),
@@ -50,14 +50,14 @@ final class Terms
     {
         $tax = (string) ($input['taxonomy'] ?? '');
         if (!in_array($tax, self::ALLOWED_TAXONOMIES, true)) {
-            return new WP_Error('invalid_taxonomy', __('Taxonomy not allowed.', 'spoko-enhanced-rest-api'), ['status' => 400]);
+            return new WP_Error('invalid_taxonomy', __('Taxonomy not allowed.', 'spoko-headless-rest-api'), ['status' => 400]);
         }
 
         $cap = get_taxonomy($tax)->cap->manage_terms;
 
         return current_user_can($cap)
             ? true
-            : new WP_Error('forbidden', __('You cannot manage this taxonomy.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            : new WP_Error('forbidden', __('You cannot manage this taxonomy.', 'spoko-headless-rest-api'), ['status' => 403]);
     }
 
     public static function create(array $input): array|WP_Error
@@ -87,7 +87,7 @@ final class Terms
         $tax = (string) $input['taxonomy'];
 
         if (!term_exists($id, $tax)) {
-            return new WP_Error('not_found', __('Term does not exist in this taxonomy.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_found', __('Term does not exist in this taxonomy.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
 
         $args = [];
@@ -100,7 +100,7 @@ final class Terms
             $args['parent'] = (int) $input['parent_id'];
         }
         if (empty($args)) {
-            return new WP_Error('no_updates', __('No fields provided to update.', 'spoko-enhanced-rest-api'), ['status' => 400]);
+            return new WP_Error('no_updates', __('No fields provided to update.', 'spoko-headless-rest-api'), ['status' => 400]);
         }
 
         $result = wp_update_term($id, $tax, wp_slash($args));
@@ -117,7 +117,7 @@ final class Terms
         $tax = (string) $input['taxonomy'];
 
         if (!term_exists($id, $tax)) {
-            return new WP_Error('not_found', __('Term does not exist in this taxonomy.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_found', __('Term does not exist in this taxonomy.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
 
         $result = wp_delete_term($id, $tax);
@@ -125,7 +125,7 @@ final class Terms
             return $result;
         }
         if ($result === false || $result === 0) {
-            return new WP_Error('delete_failed', __('Could not delete term.', 'spoko-enhanced-rest-api'));
+            return new WP_Error('delete_failed', __('Could not delete term.', 'spoko-headless-rest-api'));
         }
 
         return ['id' => $id];

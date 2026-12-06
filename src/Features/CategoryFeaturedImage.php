@@ -87,9 +87,9 @@ class CategoryFeaturedImage
 
         printf(
             '<div class="notice notice-warning"><p>%s <a href="%s" class="button button-primary">%s</a></p></div>',
-            esc_html__('Some category featured images are not synced across translations.', 'spoko-enhanced-rest-api'),
+            esc_html__('Some category featured images are not synced across translations.', 'spoko-headless-rest-api'),
             esc_url($url),
-            esc_html__('Sync Now', 'spoko-enhanced-rest-api')
+            esc_html__('Sync Now', 'spoko-headless-rest-api')
         );
     }
 
@@ -146,7 +146,7 @@ class CategoryFeaturedImage
     public function runMigration(): void
     {
         if (!current_user_can('manage_categories')) {
-            wp_die(__('Unauthorized', 'spoko-enhanced-rest-api'));
+            wp_die(__('Unauthorized', 'spoko-headless-rest-api'));
         }
 
         check_admin_referer('sync_category_images');
@@ -237,20 +237,20 @@ class CategoryFeaturedImage
     {
         ?>
         <div class="form-field term-featured-image-wrap">
-            <label for="category-featured-image"><?php esc_html_e('Featured Image', 'spoko-enhanced-rest-api'); ?></label>
+            <label for="category-featured-image"><?php esc_html_e('Featured Image', 'spoko-headless-rest-api'); ?></label>
             <div id="category-featured-image-wrapper">
                 <img id="category-featured-image-preview" src="" style="max-width: 200px; display: none;" />
             </div>
             <input type="hidden" id="category-featured-image" name="category_featured_image" value="" />
             <p>
                 <button type="button" class="button" id="category-featured-image-upload">
-                    <?php esc_html_e('Select Image', 'spoko-enhanced-rest-api'); ?>
+                    <?php esc_html_e('Select Image', 'spoko-headless-rest-api'); ?>
                 </button>
                 <button type="button" class="button" id="category-featured-image-remove" style="display: none;">
-                    <?php esc_html_e('Remove Image', 'spoko-enhanced-rest-api'); ?>
+                    <?php esc_html_e('Remove Image', 'spoko-headless-rest-api'); ?>
                 </button>
             </p>
-            <p class="description"><?php esc_html_e('Featured image for this category, displayed in REST API.', 'spoko-enhanced-rest-api'); ?></p>
+            <p class="description"><?php esc_html_e('Featured image for this category, displayed in REST API.', 'spoko-headless-rest-api'); ?></p>
         </div>
         <?php
         $this->outputScript();
@@ -266,7 +266,7 @@ class CategoryFeaturedImage
         ?>
         <tr class="form-field term-featured-image-wrap">
             <th scope="row">
-                <label for="category-featured-image"><?php esc_html_e('Featured Image', 'spoko-enhanced-rest-api'); ?></label>
+                <label for="category-featured-image"><?php esc_html_e('Featured Image', 'spoko-headless-rest-api'); ?></label>
             </th>
             <td>
                 <div id="category-featured-image-wrapper">
@@ -280,16 +280,16 @@ class CategoryFeaturedImage
                        value="<?php echo esc_attr($imageId); ?>" />
                 <p>
                     <button type="button" class="button" id="category-featured-image-upload">
-                        <?php esc_html_e('Select Image', 'spoko-enhanced-rest-api'); ?>
+                        <?php esc_html_e('Select Image', 'spoko-headless-rest-api'); ?>
                     </button>
                     <button type="button"
                             class="button"
                             id="category-featured-image-remove"
                             style="<?php echo $imageUrl ? '' : 'display: none;'; ?>">
-                        <?php esc_html_e('Remove Image', 'spoko-enhanced-rest-api'); ?>
+                        <?php esc_html_e('Remove Image', 'spoko-headless-rest-api'); ?>
                     </button>
                 </p>
-                <p class="description"><?php esc_html_e('Featured image for this category, displayed in REST API.', 'spoko-enhanced-rest-api'); ?></p>
+                <p class="description"><?php esc_html_e('Featured image for this category, displayed in REST API.', 'spoko-headless-rest-api'); ?></p>
             </td>
         </tr>
         <?php
@@ -388,7 +388,7 @@ class CategoryFeaturedImage
         $newColumns = [];
         foreach ($columns as $key => $value) {
             if ($key === 'name') {
-                $newColumns['featured_image'] = __('Image', 'spoko-enhanced-rest-api');
+                $newColumns['featured_image'] = __('Image', 'spoko-headless-rest-api');
             }
             $newColumns[$key] = $value;
         }
@@ -441,9 +441,9 @@ class CategoryFeaturedImage
                 }
 
                 frame = wp.media({
-                    title: '<?php esc_html_e('Select Category Image', 'spoko-enhanced-rest-api'); ?>',
+                    title: '<?php esc_html_e('Select Category Image', 'spoko-headless-rest-api'); ?>',
                     button: {
-                        text: '<?php esc_html_e('Use this image', 'spoko-enhanced-rest-api'); ?>'
+                        text: '<?php esc_html_e('Use this image', 'spoko-headless-rest-api'); ?>'
                     },
                     multiple: false
                 });

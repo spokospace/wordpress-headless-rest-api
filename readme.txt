@@ -1,4 +1,4 @@
-=== SPOKO Enhanced WP REST API ===
+=== Spoko Headless REST API ===
 Contributors: spoko
 Tags: rest-api, headless, cms, api, polylang, multilingual, astro, nextjs, mcp, abilities-api, ai
 Requires at least: 5.0
@@ -124,7 +124,7 @@ This plugin is specifically designed for headless WordPress setups where:
 
 == Installation ==
 
-1. Upload the plugin files to the `/wp-content/plugins/spoko-enhanced-rest-api` directory, or install the plugin through the WordPress plugins screen directly.
+1. Upload the plugin files to the `/wp-content/plugins/spoko-headless-rest-api` directory, or install the plugin through the WordPress plugins screen directly.
 2. Activate the plugin through the 'Plugins' screen in WordPress
 3. The plugin works automatically - no configuration needed
 4. (Optional) Install Polylang plugin for multilingual support

@@ -60,11 +60,11 @@ class AdminInterface
     public function addAdminMenuPage(): void
     {
         add_menu_page(
-            'SPOKO Enhanced REST API',  // page title
-            'SPOKO REST API',           // menu title
+            'Spoko Headless REST API',  // page title
+            'Headless REST API',        // menu title
             'manage_options',           // capability
             self::MENU_SLUG,           // menu slug
-            [$this, 'renderAdminPage'], // callbackcz
+            [$this, 'renderAdminPage'], // callback
             'dashicons-performance'     // icon
         );
     }

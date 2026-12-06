@@ -13,8 +13,8 @@ final class Rewire
     public static function register(): void
     {
         wp_register_ability('spoko/attachments-rewire', [
-            'label'               => __('Rewire attachments to post language', 'spoko-enhanced-rest-api'),
-            'description'         => __('Backfill an existing post or page so featured image and Gutenberg image/gallery/cover/media-text/video/audio/file block attachment IDs match the post\'s Polylang language. Untagged attachments are assigned the post\'s language in place; cross-language attachments are swapped for the matching language translation (created on demand, sharing the underlying file). Use this on posts that were created before posts-translate existed.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Rewire attachments to post language', 'spoko-headless-rest-api'),
+            'description'         => __('Backfill an existing post or page so featured image and Gutenberg image/gallery/cover/media-text/video/audio/file block attachment IDs match the post\'s Polylang language. Untagged attachments are assigned the post\'s language in place; cross-language attachments are swapped for the matching language translation (created on demand, sharing the underlying file). Use this on posts that were created before posts-translate existed.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::inputSchema(),
             'output_schema'       => self::outputSchema(),
@@ -28,10 +28,10 @@ final class Rewire
     {
         $id = (int) ($input['post_id'] ?? 0);
         if (!in_array(get_post_type($id), self::ALLOWED_POST_TYPES, true)) {
-            return new WP_Error('not_supported', __('Target must be a post or page.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_supported', __('Target must be a post or page.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
         if (!current_user_can('edit_post', $id)) {
-            return new WP_Error('forbidden', __('You cannot edit this post.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            return new WP_Error('forbidden', __('You cannot edit this post.', 'spoko-headless-rest-api'), ['status' => 403]);
         }
 
         return true;
@@ -40,18 +40,18 @@ final class Rewire
     public static function execute(array $input): array|WP_Error
     {
         if (!function_exists('pll_get_post_language')) {
-            return new WP_Error('no_polylang', __('Polylang is not active.', 'spoko-enhanced-rest-api'));
+            return new WP_Error('no_polylang', __('Polylang is not active.', 'spoko-headless-rest-api'));
         }
 
         $postId = (int) $input['post_id'];
         $post   = get_post($postId);
         if (!$post) {
-            return new WP_Error('not_found', __('Post does not exist.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_found', __('Post does not exist.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
 
         $postLang = (string) pll_get_post_language($postId);
         if ($postLang === '') {
-            return new WP_Error('no_language', __('Post has no Polylang language assigned.', 'spoko-enhanced-rest-api'), ['status' => 400]);
+            return new WP_Error('no_language', __('Post has no Polylang language assigned.', 'spoko-headless-rest-api'), ['status' => 400]);
         }
 
         if (!MediaTranslator::isMediaTranslated()) {

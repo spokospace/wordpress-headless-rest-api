@@ -1,6 +1,6 @@
 {
-    "name": "spoko/enhanced-wp-rest-api",
-    "description": "Extends WordPress REST API with additional fields and optimizations",
+    "name": "spoko/headless-rest-api",
+    "description": "Extends the WordPress REST API with additional fields and endpoints for headless frontends",
     "type": "wordpress-plugin",
     "license": "GPL-2.0-or-later",
     "autoload": {

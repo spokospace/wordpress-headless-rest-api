@@ -51,7 +51,7 @@ final class SeoMeta
         if (!self::isActive()) {
             return new WP_Error(
                 'rank_math_inactive',
-                __('Rank Math is not active; SEO fields cannot be written.', 'spoko-enhanced-rest-api'),
+                __('Rank Math is not active; SEO fields cannot be written.', 'spoko-headless-rest-api'),
                 ['status' => 400]
             );
         }
@@ -66,7 +66,7 @@ final class SeoMeta
                 if (get_post_type($id) !== 'attachment') {
                     return new WP_Error(
                         'invalid_og_image',
-                        sprintf(__('OG image attachment %d does not exist.', 'spoko-enhanced-rest-api'), $id),
+                        sprintf(__('OG image attachment %d does not exist.', 'spoko-headless-rest-api'), $id),
                         ['status' => 400]
                     );
                 }
@@ -78,7 +78,7 @@ final class SeoMeta
                     if (!in_array($directive, self::ROBOTS_VALUES, true)) {
                         return new WP_Error(
                             'invalid_robots_directive',
-                            sprintf(__('Robots directive "%s" is not supported.', 'spoko-enhanced-rest-api'), $directive),
+                            sprintf(__('Robots directive "%s" is not supported.', 'spoko-headless-rest-api'), $directive),
                             ['status' => 400, 'allowed' => self::ROBOTS_VALUES]
                         );
                     }
