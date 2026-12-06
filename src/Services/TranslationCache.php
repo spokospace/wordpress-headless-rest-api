@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Services;
 
+defined('ABSPATH') || exit;
+
 class TranslationCache
 {
     // Cache group name
@@ -42,6 +44,30 @@ class TranslationCache
         return $data;
     }
 
+    public function forgetPost(int $postId): void
+    {
+        $this->forgetGroup('post', $postId, 'pll_get_post_translations');
+    }
+
+    public function forgetTerm(int $termId): void
+    {
+        $this->forgetGroup('term', $termId, 'pll_get_term_translations');
+    }
+
+    /**
+     * Drop the cached translations of an object and of every object in its translation group: each
+     * entry carries the titles, slugs and links of the others.
+     */
+    private function forgetGroup(string $type, int $id, string $translationsFunction): void
+    {
+        $ids = function_exists($translationsFunction) ? (array) $translationsFunction($id) : [];
+        $ids[] = $id;
+
+        foreach (array_unique(array_map('intval', $ids)) as $groupId) {
+            wp_cache_delete($this->generateCacheKey($type, $groupId), self::CACHE_GROUP);
+        }
+    }
+
     public function clear(): void
     {
         if (function_exists('wp_cache_delete_group')) {
@@ -67,7 +93,8 @@ class TranslationCache
             'last_cleared' => get_option('spoko_rest_cache_last_clear')
         ];
 
-        if (function_exists('wp_redis') && $redis = wp_redis()) {
+        $redis = function_exists('wp_redis') ? wp_redis() : null;
+        if ($redis) {
             try {
                 $info = $redis->info();
                 $stats['using_redis'] = true;

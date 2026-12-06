@@ -1,0 +1,80 @@
+<?xml version="1.0"?>
+<ruleset name="Spoko Headless REST API">
+	<description>WordPress-Extra and PHPCompatibilityWP for the plugin's PHP code.</description>
+
+	<file>spoko-headless-rest-api.php</file>
+	<file>uninstall.php</file>
+	<file>src</file>
+
+	<arg name="extensions" value="php"/>
+	<arg value="sp"/>
+
+	<config name="testVersion" value="8.1-"/>
+	<config name="minimum_wp_version" value="6.3"/>
+
+	<rule ref="PHPCompatibilityWP"/>
+
+	<rule ref="WordPress-Extra">
+		<!--
+		Code style only. The plugin is written in PSR-12 style (4-space indent, short arrays,
+		camelCase methods and properties, one class per PSR-4 file under src/), as CLAUDE.md
+		describes. These sniffs check layout and naming, not behavior or security; reformatting
+		every file to WordPress style would bury the real changes and break PSR-4 autoloading
+		(class-*.php file names).
+		-->
+		<exclude name="Generic.WhiteSpace.DisallowSpaceIndent"/>
+		<exclude name="Generic.WhiteSpace.ScopeIndent"/>
+		<exclude name="Generic.WhiteSpace.ArbitraryParenthesesSpacing"/>
+		<exclude name="Generic.Functions.OpeningFunctionBraceKernighanRitchie"/>
+		<exclude name="Generic.Classes.OpeningBraceSameLine"/>
+		<exclude name="Generic.Formatting.MultipleStatementAlignment"/>
+		<exclude name="Generic.Formatting.SpaceAfterCast"/>
+		<exclude name="PEAR.Functions.FunctionCallSignature"/>
+		<exclude name="PSR2.Files.EndFileNewline"/>
+		<exclude name="PSR2.Methods.FunctionClosingBrace"/>
+		<exclude name="Squiz.ControlStructures.ControlSignature"/>
+		<exclude name="Squiz.Functions.FunctionDeclarationArgumentSpacing"/>
+		<exclude name="Squiz.Functions.MultiLineFunctionDeclaration"/>
+		<exclude name="Squiz.PHP.EmbeddedPhp"/>
+		<exclude name="Squiz.Strings.DoubleQuoteUsage"/>
+		<exclude name="Squiz.WhiteSpace.SuperfluousWhitespace"/>
+		<exclude name="NormalizedArrays.Arrays"/>
+		<exclude name="Universal.Arrays.DisallowShortArraySyntax"/>
+		<exclude name="Universal.ControlStructures.DisallowLonelyIf"/>
+		<exclude name="Universal.Operators.DisallowShortTernary"/>
+		<exclude name="Universal.Operators.DisallowStandalonePostIncrementDecrement"/>
+		<exclude name="Universal.WhiteSpace.PrecisionAlignment"/>
+		<exclude name="WordPress.Arrays"/>
+		<exclude name="WordPress.WhiteSpace"/>
+		<exclude name="WordPress.PHP.YodaConditions"/>
+		<exclude name="WordPress.Files.FileName"/>
+		<exclude name="WordPress.NamingConventions.ValidFunctionName"/>
+		<exclude name="WordPress.NamingConventions.ValidVariableName"/>
+
+		<!-- Hook and REST callbacks take the arguments WordPress passes, used or not. -->
+		<exclude name="Generic.CodeAnalysis.UnusedFunctionParameter"/>
+	</rule>
+
+	<!-- Input, output and database checks that Plugin Check also runs, beyond WordPress-Extra. -->
+	<rule ref="WordPress.Security"/>
+	<rule ref="WordPress.DB"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="spoko-headless-rest-api"/>
+				<!-- The page quick edit reuses core's own strings ("Quick Edit", "Excerpt"). -->
+				<element value="default"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="spoko"/>
+				<element value="Spoko\EnhancedRestAPI"/>
+			</property>
+		</properties>
+	</rule>
+</ruleset>

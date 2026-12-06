@@ -9,8 +9,8 @@ This plugin transforms WordPress into a powerful headless CMS by enhancing the R
 ## Architecture
 
 - **Pattern**: Singleton + Feature Factory
-- **PHP Version**: 8.3+
-- **WordPress**: 5.0+
+- **PHP Version**: 8.1+
+- **WordPress**: 6.3+
 - **Namespace**: `Spoko\EnhancedRestAPI`
 
 ### Directory Structure
@@ -146,3 +146,9 @@ const posts = await fetch(`${WP_API}/wp/v2/posts?_embed`);
 - Error handling with try-catch and graceful fallbacks
 - ErrorLogger writes to `debug.log` when `WP_DEBUG` is enabled
 - No external composer dependencies
+- Every PHP file starts with `defined('ABSPATH') || exit;` (after `namespace`); scripts and styles live in
+  `src/js/` and `src/css/` and are enqueued, never printed inline
+- Coding standards: `phpcs.xml.dist` (WordPress-Extra without the pure code-style sniffs, plus
+  PHPCompatibilityWP for PHP 8.1+). Install PHPCS, WPCS 3 and PHPCompatibilityWP outside the repo and run
+  `phpcs` from the plugin root; it must report no errors. Every `phpcs:ignore` carries its reason
+- `uninstall.php` lists every option the plugin stores: add new options there too

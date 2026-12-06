@@ -9,6 +9,7 @@
 declare(strict_types=1);
 
 namespace {
+    const ABSPATH = __DIR__ . '/';
     const HOUR_IN_SECONDS = 3600;
 
     // State the stubs read; each test sets what it needs.

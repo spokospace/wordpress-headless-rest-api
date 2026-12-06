@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+defined('ABSPATH') || exit;
+
 use Spoko\EnhancedRestAPI\Services\ErrorLogger;
 
 class TableOfContents
@@ -35,10 +37,6 @@ class TableOfContents
         // Add filter for REST API responses to ensure headings have IDs
         add_filter('rest_prepare_post', [$this, 'addHeaderAnchorsToRestAPI'], 20, 3);
         add_filter('rest_prepare_page', [$this, 'addHeaderAnchorsToRestAPI'], 20, 3);
-
-        // Clear any REST API cache when posts are updated
-        add_action('save_post', [$this, 'clearRestCache']);
-        add_action('post_updated', [$this, 'clearRestCache']);
     }
 
     public function registerRestRoutes(): void 
@@ -77,6 +75,8 @@ class TableOfContents
             }
 
             // Get the processed content with anchors already added
+            // Core's filter: the TOC reads the rendered content.
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
             $content = apply_filters('the_content', $post->post_content);
             $toc = $this->extractHeadingsFromProcessedContent($content);
 
@@ -260,39 +260,6 @@ class TableOfContents
         return $response;
     }
 
-    /**
-     * Clear REST API cache when posts are updated
-     */
-    public function clearRestCache($post_id): void
-    {
-        if (wp_is_post_revision($post_id)) {
-            return;
-        }
-        
-        // Clear any object cache related to REST API
-        wp_cache_delete("rest_post_{$post_id}", 'posts');
-        wp_cache_delete("rest_prepare_post_{$post_id}", 'posts');
-        
-        // Also clear any transients that might be caching REST responses
-        delete_transient("rest_api_post_{$post_id}");
-        
-        // Clear WordPress object cache
-        wp_cache_flush();
-    }
-    
-    /**
-     * Method to manually clear all caches - useful for debugging
-     */
-    public function clearAllCaches(): void
-    {
-        wp_cache_flush();
-        
-        // Clear any REST API related transients
-        global $wpdb;
-        $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_rest_api_%'");
-        $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_timeout_rest_api_%'");
-    }
-
     private function extractHeadings(string $content): array
     {
         $headings = [];
@@ -362,7 +329,7 @@ class TableOfContents
             ];
 
             // Adjust the stack based on heading levels
-            while ($level <= $currentLevel && count($stack) > 1) {
+            while ($level <= $currentLevel && isset($stack[1])) {
                 array_pop($stack);
                 $currentLevel--;
             }

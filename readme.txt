@@ -1,9 +1,9 @@
 === Spoko Headless REST API ===
 Contributors: spoko
 Tags: rest-api, headless, cms, api, polylang, multilingual, astro, nextjs
-Requires at least: 5.0
-Tested up to: 6.9
-Requires PHP: 8.3
+Requires at least: 6.3
+Tested up to: 7.1
+Requires PHP: 8.1
 Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -158,6 +158,13 @@ No, the plugin is optimized for performance and only adds minimal processing to 
 * Security: GA4 Service Account credentials can come from the `SPOKO_REST_GA4_CREDENTIALS` constant in wp-config.php (the JSON itself, or the path to a JSON file outside the web root); the key saved on the settings page is used only when the constant is not defined
 * Security: Headless Mode rebuilds the redirect on the configured frontend origin and base path, keeps the request path, sends visitors to the frontend's base URL when the path contains dot segments, backslashes, control or encoded slash/dot characters, and redirects through `wp_redirect()`. A frontend URL that is not an absolute http(s) URL now shows the Headless Mode notice instead of redirecting
 * Fixed: `author_data.url` is the relative author archive link, as documented (it returned the profile website with its host stripped)
+* Changed: requires PHP 8.1 (was 8.3) and WordPress 6.3 (was 5.0); tested up to 7.1
+* Changed: deactivating the plugin keeps its settings (it used to reset Related Posts to on). Deleting the plugin removes its `spoko_rest_*` settings, the GA4 key included; category images, term order and formatted headlines stay
+* Changed: saving a post no longer flushes the whole object cache. Only this plugin's cached `translations_data` of that post (or term) and its translations is cleared
+* Fixed: on a WordPress without the `wp_terms.term_order` column (core has none; term-ordering plugins add it), categories and tags no longer fail with an SQL error. There `term_order` is 0 and `orderby=term_order` is rejected with `400 rest_invalid_param`. The column check is stored once and redone when a plugin is activated or deactivated
+* Improved: the `term_order` field reads the cached term instead of one query per term
+* Fixed: the settings page styles load only on that page (they widened `.card` on every admin screen), and every script and style is enqueued instead of printed inline
+* Security: the category image and term headline fields save only with their own nonce; the "check again" link for unsynced category images needs one too. Form input is unslashed and sanitized, admin output escaped
 
 = 1.2.0 =
 * Added: MCP Abilities feature &mdash; nineteen Abilities API endpoints (read/list, posts/pages/terms CRUD with Rank Math SEO + featured images, Polylang translation pairing, post translation with media duplication, attachment rewire, and internal-linking helpers list/suggest/apply) for headless content workflows

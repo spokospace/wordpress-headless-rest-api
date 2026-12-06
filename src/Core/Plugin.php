@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Core;
 
+defined('ABSPATH') || exit;
+
 use Spoko\EnhancedRestAPI\Features\{
     TermOrder,
     PostFields,
@@ -28,6 +30,10 @@ use Spoko\EnhancedRestAPI\Services\{
 
 final class Plugin extends Singleton
 {
+    /** Plugin version (the main file's Version header); also busts the asset caches. */
+    public const VERSION = '1.2.0';
+
+
     /** Bump when an upgrade step is added to upgrade(). */
     private const SCHEMA_VERSION = 1;
     private const SCHEMA_OPTION = 'spoko_rest_schema_version';
@@ -70,6 +76,14 @@ final class Plugin extends Singleton
         update_option(self::SCHEMA_OPTION, self::SCHEMA_VERSION, true);
     }
 
+    /**
+     * URL of a file under src/, e.g. assetUrl('css/admin.css').
+     */
+    public static function assetUrl(string $path): string
+    {
+        return plugin_dir_url(__DIR__) . $path;
+    }
+
     private function initFeatures(): void
     {
         $this->features = [
@@ -102,6 +116,15 @@ final class Plugin extends Singleton
 
         // Initialize admin features (metaboxes, columns, etc.) - separate from REST
         add_action('admin_init', [$this, 'registerAdminFeatures']);
+
+        // A saved post or term makes its translation group's cached translations_data stale
+        add_action('save_post_post', [$this->cache, 'forgetPost']);
+        add_action('save_post_page', [$this->cache, 'forgetPost']);
+        add_action('edited_term', [$this->cache, 'forgetTerm']);
+
+        // Another plugin may add or drop the wp_terms.term_order column
+        add_action('activated_plugin', [TermOrder::class, 'forgetColumnCheck']);
+        add_action('deactivated_plugin', [TermOrder::class, 'forgetColumnCheck']);
     }
 
     /**

@@ -3,6 +3,10 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+defined('ABSPATH') || exit;
+
+use Spoko\EnhancedRestAPI\Core\Plugin;
+
 class PageExcerpt
 {
 
@@ -37,18 +41,35 @@ class PageExcerpt
         // Save quick edit data
         add_action('wp_ajax_inline-save', [$this, 'saveQuickEdit'], 1);
         add_filter('wp_insert_post_data', [$this, 'filterPostData'], 10, 2);
+
+        // Fill the quick edit excerpt field from the row
+        add_action('admin_enqueue_scripts', [$this, 'enqueueQuickEditScript']);
+    }
+
+    public function enqueueQuickEditScript(): void
+    {
+        $screen = get_current_screen();
+        if (!$screen || $screen->id !== 'edit-page') {
+            return;
+        }
+
+        wp_enqueue_script(
+            'spoko-page-excerpt-quick-edit',
+            Plugin::assetUrl('js/page-excerpt-quick-edit.js'),
+            ['jquery', 'inline-edit-post'],
+            Plugin::VERSION,
+            true
+        );
     }
 
     public function filterPostData($data, $postarr): array
     {
         if (
-            defined('DOING_AJAX') && 
-            DOING_AJAX && 
-            isset($_POST['action']) && 
-            $_POST['action'] === 'inline-save' &&
-            isset($_POST['post_type']) && 
-            $_POST['post_type'] === 'page' &&
-            isset($_POST['excerpt'])
+            wp_doing_ajax() &&
+            isset($_POST['action'], $_POST['post_type'], $_POST['excerpt']) &&
+            check_ajax_referer('inlineeditnonce', '_inline_edit', false) &&
+            sanitize_key(wp_unslash($_POST['action'])) === 'inline-save' &&
+            sanitize_key(wp_unslash($_POST['post_type'])) === 'page'
         ) {
             $data['post_excerpt'] = sanitize_textarea_field(wp_unslash($_POST['excerpt']));
         }
@@ -68,8 +89,9 @@ class PageExcerpt
         if ($post->post_type === 'page') {
             $actions['inline hide-if-no-js'] = sprintf(
                 '<button type="button" class="button-link editinline" aria-label="%s" aria-expanded="false">%s</button>',
-                esc_attr(sprintf(__('Quick edit "%s" inline'), $post->post_title)),
-                __('Quick Edit')
+                /* translators: %s: Post title. Core's own string. */
+                esc_attr(sprintf(__('Quick edit &#8220;%s&#8221; inline', 'default'), $post->post_title)),
+                esc_html__('Quick Edit', 'default')
             );
         }
         return $actions;
@@ -77,7 +99,7 @@ class PageExcerpt
 
     public function addExcerptColumn($columns): array
     {
-        $columns['excerpt'] = __('Excerpt');
+        $columns['excerpt'] = __('Excerpt', 'default');
         return $columns;
     }
 
@@ -88,8 +110,8 @@ class PageExcerpt
         }
 
         $excerpt = get_post_field('post_excerpt', $post_id);
-        echo '<div class="excerpt" id="excerpt-' . $post_id . '" data-excerpt="' . esc_attr($excerpt) . '">';
-        echo wp_trim_words($excerpt, 10);
+        echo '<div class="excerpt" id="excerpt-' . (int) $post_id . '" data-excerpt="' . esc_attr($excerpt) . '">';
+        echo esc_html(wp_trim_words($excerpt, 10));
         echo '</div>';
     }
 
@@ -102,7 +124,7 @@ class PageExcerpt
         <fieldset class="inline-edit-col-right">
             <div class="inline-edit-col">
                 <label>
-                    <span class="title"><?php _e('Excerpt'); ?></span>
+                    <span class="title"><?php esc_html_e('Excerpt', 'default'); ?></span>
                     <span class="input-text-wrap">
                         <textarea name="excerpt" cols="22" rows="2" class="excerpt ptitle"></textarea>
                     </span>
@@ -110,42 +132,18 @@ class PageExcerpt
             </div>
         </fieldset>
         <?php
-
-        // Add JavaScript inline
-        ?>
-        <script type="text/javascript">
-        jQuery(document).ready(function($) {
-            var wp_inline_edit = inlineEditPost.edit;
-            
-            inlineEditPost.edit = function(id) {
-                wp_inline_edit.apply(this, arguments);
-                
-                var post_id = 0;
-                if (typeof(id) === 'object') {
-                    post_id = parseInt(this.getId(id));
-                }
-                
-                if (post_id > 0) {
-                    // Get the row data
-                    var $row = $('#post-' + post_id);
-                    var $excerpt = $('#excerpt-' + post_id, $row);
-                    
-                    // Update the excerpt field
-                    var excerpt = $excerpt.data('excerpt') || '';
-                    $('textarea[name="excerpt"]', '.inline-edit-row').val(excerpt).trigger('change');
-                    
-                    console.log('Quick Edit loaded for post:', post_id, 'excerpt:', excerpt);
-                }
-            };
-        });
-        </script>
-        <?php
     }
 
     public function saveQuickEdit(): void
     {
-        $post_id = isset($_POST['post_ID']) ? (int)$_POST['post_ID'] : 0;
-        
+        if (!isset($_POST['post_ID'])) {
+            return;
+        }
+
+        check_ajax_referer('inlineeditnonce', '_inline_edit');
+
+        $post_id = absint(wp_unslash($_POST['post_ID']));
+
         if (!$post_id) {
             return;
         }
@@ -154,8 +152,6 @@ class PageExcerpt
         if (!current_user_can('edit_page', $post_id)) {
             wp_die(-1);
         }
-
-        check_ajax_referer('inlineeditnonce', '_inline_edit');
 
         if (isset($_POST['excerpt'])) {
             remove_action('wp_ajax_inline-save', [$this, 'saveQuickEdit'], 1);

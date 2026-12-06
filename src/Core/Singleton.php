@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Core;
 
+defined('ABSPATH') || exit;
+
 abstract class Singleton
 {
     protected static ?self $instance = null;

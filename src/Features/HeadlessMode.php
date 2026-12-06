@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+defined('ABSPATH') || exit;
+
+use Spoko\EnhancedRestAPI\Core\Plugin;
 use Spoko\EnhancedRestAPI\Services\ErrorLogger;
 
 class HeadlessMode
@@ -128,7 +131,10 @@ class HeadlessMode
      */
     private function redirect(string $url): void
     {
-        wp_redirect($url, 301, 'Spoko Headless REST API');
+        // Allow the configured frontend's host only; buildRedirectUrl() rebuilt the URL on it.
+        $host = strtolower((string) wp_parse_url((string) get_option('spoko_rest_headless_client_url', ''), PHP_URL_HOST));
+        add_filter('allowed_redirect_hosts', static fn(array $hosts): array => array_merge($hosts, [$host]));
+        wp_safe_redirect($url, 301, 'Spoko Headless REST API');
         exit;
     }
 
@@ -139,8 +145,12 @@ class HeadlessMode
     {
         $site_name = get_bloginfo('name');
 
-        header('HTTP/1.1 200 OK');
+        status_header(200);
         header('Content-Type: text/html; charset=utf-8');
+
+        // This page is sent on parse_request, before any theme or wp_head() could print enqueued
+        // styles, so its stylesheet is registered and printed here directly.
+        wp_register_style('spoko-headless-notice', Plugin::assetUrl('css/headless-notice.css'), [], Plugin::VERSION);
 
         echo '<!DOCTYPE html>
 <html lang="en">
@@ -148,52 +158,9 @@ class HeadlessMode
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>' . esc_html($site_name) . ' - Headless Mode</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
-            background: #f0f0f1;
-            color: #3c434a;
-            margin: 0;
-            padding: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-        }
-        .container {
-            background: white;
-            padding: 40px;
-            border-radius: 8px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-            max-width: 500px;
-            text-align: center;
-        }
-        h1 {
-            margin: 0 0 20px;
-            font-size: 24px;
-            font-weight: 600;
-            color: #1d2327;
-        }
-        p {
-            margin: 0 0 15px;
-            line-height: 1.6;
-        }
-        .code {
-            background: #f0f0f1;
-            padding: 2px 6px;
-            border-radius: 3px;
-            font-family: Consolas, Monaco, monospace;
-            font-size: 13px;
-        }
-        .info {
-            margin-top: 30px;
-            padding-top: 20px;
-            border-top: 1px solid #dcdcde;
-            font-size: 14px;
-            color: #646970;
-        }
-    </style>
-</head>
+';
+        wp_print_styles('spoko-headless-notice');
+        echo '</head>
 <body>
     <div class="container">
         <h1>' . esc_html($site_name) . '</h1>

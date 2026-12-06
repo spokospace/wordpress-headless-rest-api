@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+defined('ABSPATH') || exit;
+
 use Spoko\EnhancedRestAPI\Services\ErrorLogger;
 
 class CommentsSupport

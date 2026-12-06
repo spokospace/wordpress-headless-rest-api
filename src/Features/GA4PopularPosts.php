@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+defined('ABSPATH') || exit;
+
 use Spoko\EnhancedRestAPI\Services\{ErrorLogger, GA4Client};
 use WP_REST_Request;
 use WP_REST_Response;
@@ -233,6 +235,8 @@ class GA4PopularPosts
                 ? get_post_meta($featuredImageId, '_wp_attachment_image_alt', true)
                 : '',
             'excerpt' => [
+                // Core's filter, applied as the posts endpoint does.
+                // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
                 'rendered' => apply_filters('the_excerpt', get_the_excerpt($post))
             ],
             'categories_data' => $this->getCategoriesData($post->ID)

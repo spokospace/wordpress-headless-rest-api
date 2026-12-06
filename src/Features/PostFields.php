@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+defined('ABSPATH') || exit;
+
 use Spoko\EnhancedRestAPI\Services\{ErrorLogger, TranslationCache};
 
 class PostFields
@@ -244,6 +246,8 @@ class PostFields
             }
 
             $content = $postObject->post_content;
+            // Not wp_strip_all_tags(): it also drops script/style text and trims, which would change read_time.
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags
             $wordCount = count(explode(' ', strip_tags($content))) + 1;
             $readingTime = $wordCount / 200; // Average reading speed: 200 words per minute
 
