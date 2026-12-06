@@ -170,7 +170,7 @@ class HeadlessMode
         <div class="info">
             <p><strong>For administrators:</strong></p>
             <p>Configure the headless frontend URL in:<br>
-            <span class="code">WordPress Admin → SPOKO REST API → Features Management</span></p>
+            <span class="code">WordPress Admin → Headless REST API → Features Management</span></p>
         </div>
     </div>
 </body>

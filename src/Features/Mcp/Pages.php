@@ -13,8 +13,8 @@ final class Pages
     public static function register(): void
     {
         wp_register_ability('spoko/pages-create', [
-            'label'               => __('Create page', 'spoko-enhanced-rest-api'),
-            'description'         => __('Create a WordPress page with title, content, status, slug, and optional parent ID.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Create page', 'spoko-headless-rest-api'),
+            'description'         => __('Create a WordPress page with title, content, status, slug, and optional parent ID.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::createInputSchema(),
             'output_schema'       => self::idSchema(),
@@ -24,8 +24,8 @@ final class Pages
         ]);
 
         wp_register_ability('spoko/pages-update', [
-            'label'               => __('Update page', 'spoko-enhanced-rest-api'),
-            'description'         => __('Update an existing page by ID. Only provided fields are changed.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Update page', 'spoko-headless-rest-api'),
+            'description'         => __('Update an existing page by ID. Only provided fields are changed.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::updateInputSchema(),
             'output_schema'       => self::idSchema(),
@@ -35,8 +35,8 @@ final class Pages
         ]);
 
         wp_register_ability('spoko/pages-delete', [
-            'label'               => __('Delete page', 'spoko-enhanced-rest-api'),
-            'description'         => __('Move a page to trash, or permanently delete with force=true.', 'spoko-enhanced-rest-api'),
+            'label'               => __('Delete page', 'spoko-headless-rest-api'),
+            'description'         => __('Move a page to trash, or permanently delete with force=true.', 'spoko-headless-rest-api'),
             'category'            => 'spoko-content',
             'input_schema'        => self::deleteInputSchema(),
             'output_schema'       => self::idSchema(),
@@ -53,24 +53,24 @@ final class Pages
 
         return current_user_can($cap)
             ? true
-            : new WP_Error('forbidden', __('You cannot create pages with this status.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            : new WP_Error('forbidden', __('You cannot create pages with this status.', 'spoko-headless-rest-api'), ['status' => 403]);
     }
 
     public static function canEdit(array $input): bool|WP_Error
     {
         $id = (int) ($input['id'] ?? 0);
         if (get_post_type($id) !== 'page') {
-            return new WP_Error('not_a_page', __('Target is not a page.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_a_page', __('Target is not a page.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
         if (!current_user_can('edit_page', $id)) {
-            return new WP_Error('forbidden', __('You cannot edit this page.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            return new WP_Error('forbidden', __('You cannot edit this page.', 'spoko-headless-rest-api'), ['status' => 403]);
         }
         if (array_key_exists('status', $input)
             && in_array((string) $input['status'], self::PUBLISH_STATUSES, true)
             && !in_array((string) get_post_status($id), self::PUBLISH_STATUSES, true)
             && !current_user_can('publish_pages')
         ) {
-            return new WP_Error('forbidden', __('You cannot transition a page to a published state.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            return new WP_Error('forbidden', __('You cannot transition a page to a published state.', 'spoko-headless-rest-api'), ['status' => 403]);
         }
 
         return true;
@@ -80,12 +80,12 @@ final class Pages
     {
         $id = (int) ($input['id'] ?? 0);
         if (get_post_type($id) !== 'page') {
-            return new WP_Error('not_a_page', __('Target is not a page.', 'spoko-enhanced-rest-api'), ['status' => 404]);
+            return new WP_Error('not_a_page', __('Target is not a page.', 'spoko-headless-rest-api'), ['status' => 404]);
         }
 
         return current_user_can('delete_page', $id)
             ? true
-            : new WP_Error('forbidden', __('You cannot delete this page.', 'spoko-enhanced-rest-api'), ['status' => 403]);
+            : new WP_Error('forbidden', __('You cannot delete this page.', 'spoko-headless-rest-api'), ['status' => 403]);
     }
 
     public static function create(array $input): array|WP_Error
@@ -178,7 +178,7 @@ final class Pages
         }
 
         if (count($args) === 1 && !$hasFeaturedUpdate && !$seo) {
-            return new WP_Error('no_updates', __('No fields provided to update.', 'spoko-enhanced-rest-api'), ['status' => 400]);
+            return new WP_Error('no_updates', __('No fields provided to update.', 'spoko-headless-rest-api'), ['status' => 400]);
         }
 
         $id = (int) $input['id'];
@@ -216,7 +216,7 @@ final class Pages
 
         $result = wp_delete_post($id, $force);
         if (!$result) {
-            return new WP_Error('delete_failed', __('Could not delete page.', 'spoko-enhanced-rest-api'));
+            return new WP_Error('delete_failed', __('Could not delete page.', 'spoko-headless-rest-api'));
         }
 
         return ['id' => $id];
@@ -227,7 +227,7 @@ final class Pages
         if (get_post_type($id) !== 'attachment') {
             return new WP_Error(
                 'invalid_attachment',
-                sprintf(__('Attachment %d does not exist.', 'spoko-enhanced-rest-api'), $id),
+                sprintf(__('Attachment %d does not exist.', 'spoko-headless-rest-api'), $id),
                 ['status' => 400]
             );
         }
@@ -240,7 +240,7 @@ final class Pages
         if (get_post_type($parentId) !== 'page') {
             return new WP_Error(
                 'invalid_parent',
-                sprintf(__('Parent %d is not a page.', 'spoko-enhanced-rest-api'), $parentId),
+                sprintf(__('Parent %d is not a page.', 'spoko-headless-rest-api'), $parentId),
                 ['status' => 400]
             );
         }
