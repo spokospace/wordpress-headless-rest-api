@@ -1,6 +1,6 @@
 # Plan: publish the plugin on WordPress.org
 
-Status: planned. Epic: see the `[Epic] Publish on WordPress.org` issue in this repository.
+Status: planned. Epic: [#15](https://github.com/spokospace/Enhanced-WP-REST-API/issues/15).
 Reference: [spokospace/wordpress-content-mcp](https://github.com/spokospace/wordpress-content-mcp)
 (Spoko Content Editor for MCP), which went through the same path in November 2026: rename, readme.txt,
 directory assets, a two-zip release script, Plugin Check, review, SVN.
@@ -155,7 +155,7 @@ follow-up issue, not a blocker.
 
 ## 4. Slices
 
-One slice = one session = one branch = one PR that says `Part of #<epic>`. Tick the slice in the epic
+One slice = one session = one branch = one PR that says `Part of #15`. Tick the slice in the epic
 after its PR is merged. Where a fix is cheap to cover, add a test in the reference's style
 (`wordpress-content-mcp/tests/*.php`: plain PHP, WordPress functions stubbed, no database).
 
