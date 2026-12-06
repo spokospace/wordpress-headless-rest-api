@@ -62,24 +62,41 @@ class GA4PopularPosts
                     'default' => '30d',
                     'enum' => ['7d', '14d', '30d', '90d']
                 ],
-                'lang' => [
-                    'description' => 'Filter by language (Polylang language slug)',
-                    'type' => 'string',
-                    'required' => false,
-                    'default' => null
-                ]
+                'lang' => $this->languageArg()
             ]
         ]);
     }
 
     /**
-     * Handle GET /wp-json/wp/v2/posts/popular
+     * `lang` must be a registered Polylang language slug, or empty (no filter). Without Polylang the
+     * filter does nothing, so any plain slug is accepted and then ignored.
+     */
+    private function languageArg(): array
+    {
+        $arg = [
+            'description' => 'Filter by language (Polylang language slug)',
+            'type' => 'string',
+            'required' => false,
+            'default' => null,
+            'pattern' => '^[a-z0-9_-]*$',
+        ];
+
+        if (function_exists('pll_languages_list')) {
+            $arg['enum'] = [...pll_languages_list(['fields' => 'slug']), ''];
+        }
+
+        return $arg;
+    }
+
+    /**
+     * Handle GET /wp-json/spoko/v1/posts/popular
      */
     public function getPopularPosts(WP_REST_Request $request): WP_REST_Response
     {
         $limit = (int) $request->get_param('limit');
         $period = $request->get_param('period');
-        $lang = $request->get_param('lang');
+        // Without Polylang there is nothing to filter by; keep the value out of the cache key and response.
+        $lang = function_exists('pll_languages_list') ? $request->get_param('lang') : null;
 
         // Validate GA4 configuration
         $propertyId = get_option('spoko_rest_ga4_property_id', '');

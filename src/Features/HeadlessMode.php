@@ -58,16 +58,14 @@ class HeadlessMode
                     !defined('GRAPHQL_HTTP_REQUEST')
                 )
             ) {
-                $client_url = get_option('spoko_rest_headless_client_url', '');
+                $client_url = (string) get_option('spoko_rest_headless_client_url', '');
+                $new_url = self::buildRedirectUrl($client_url, (string) $wp->request);
 
-                // If no client URL is configured, show a simple message
-                if (empty($client_url)) {
+                // No usable client URL configured: show a simple message instead of redirecting
+                if ($new_url === null) {
                     $this->showHeadlessMessage();
                     exit;
                 }
-
-                // Build the redirect URL preserving the request path
-                $new_url = trailingslashit($client_url) . $wp->request;
 
                 /**
                  * Filters whether redirect will occur.
@@ -90,13 +88,47 @@ class HeadlessMode
     }
 
     /**
+     * Build the frontend URL for a request path: the configured client origin (scheme, host, port)
+     * and base path, followed by the request path. The URL is rebuilt from its parts, so user info,
+     * query or fragment in the setting never reach the redirect. A path that could leave the base
+     * path (dot segments, backslashes, control characters, an encoded slash or dot) is dropped and
+     * the visitor goes to the frontend's base URL instead.
+     *
+     * @return string|null Null when the client URL is not an absolute http(s) URL.
+     */
+    public static function buildRedirectUrl(string $clientUrl, string $requestPath): ?string
+    {
+        $parts = wp_parse_url(trim($clientUrl));
+        $scheme = strtolower($parts['scheme'] ?? '');
+
+        if (!in_array($scheme, ['http', 'https'], true) || !preg_match('/^[a-z0-9.-]+$/i', $parts['host'] ?? '')) {
+            return null;
+        }
+
+        $base = $scheme . '://' . strtolower($parts['host'])
+            . (isset($parts['port']) ? ':' . $parts['port'] : '')
+            . rtrim($parts['path'] ?? '', '/') . '/';
+
+        $path = trim($requestPath, '/');
+
+        if ($path === '') {
+            return $base;
+        }
+
+        $unsafe = preg_match('#[\\\\\x00-\x1f\x7f]|%(2f|5c|2e|00)#i', $path)
+            || array_intersect(explode('/', $path), ['', '.', '..']);
+
+        return $unsafe ? $base : $base . $path;
+    }
+
+    /**
      * Perform 301 permanent redirect
      *
      * @param string $url The URL to redirect to
      */
     private function redirect(string $url): void
     {
-        header('Location: ' . $url, true, 301);
+        wp_redirect($url, 301, 'Spoko Headless REST API');
         exit;
     }
 

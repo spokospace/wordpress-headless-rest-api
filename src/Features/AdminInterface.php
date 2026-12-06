@@ -620,28 +620,36 @@ class AdminInterface
                             <th scope="row">Service Account Credentials</th>
                             <td>
                                 <?php
-                                $savedCredentials = get_option('spoko_rest_ga4_credentials', '');
-                                $hasCredentials = !empty($savedCredentials);
+                                $constant = \Spoko\EnhancedRestAPI\Services\GA4Client::CREDENTIALS_CONSTANT;
+                                $fromConfig = defined($constant);
+                                $savedCredentials = \Spoko\EnhancedRestAPI\Services\GA4Client::credentialsSource()['json'];
                                 $credentialsInfo = null;
-                                if ($hasCredentials) {
+                                if ($savedCredentials !== '') {
                                     $decoded = json_decode($savedCredentials, true);
                                     $credentialsInfo = $decoded['client_email'] ?? 'Unknown';
                                 }
                                 ?>
+                                <?php if (!$fromConfig): ?>
                                 <textarea
                                     name="ga4_credentials"
                                     rows="6"
                                     class="large-text code"
                                     placeholder='{"type": "service_account", "client_email": "...", "private_key": "..."}'
                                 ></textarea>
-                                <?php if ($hasCredentials && $credentialsInfo): ?>
+                                <?php endif; ?>
+                                <?php if ($credentialsInfo): ?>
                                     <p class="description" style="color: green;">
-                                        &#10003; Credentials configured for: <strong><?php echo esc_html($credentialsInfo); ?></strong><br>
-                                        <small>Leave empty to keep existing credentials, or paste new JSON to replace.</small>
+                                        &#10003; Credentials <?php if ($fromConfig): ?>loaded from the <code><?php echo esc_html($constant); ?></code> constant in wp-config.php<?php else: ?>configured<?php endif; ?> for: <strong><?php echo esc_html($credentialsInfo); ?></strong><br>
+                                        <small><?php echo $fromConfig
+                                            ? 'Any key saved on this page is ignored while the constant is defined.'
+                                            : 'Leave empty to keep existing credentials, or paste new JSON to replace.'; ?></small>
                                     </p>
                                 <?php else: ?>
                                     <p class="description" style="color: #d63638;">
                                         &#10005; No credentials configured.
+                                        <?php if ($fromConfig): ?>
+                                            <br><small><code><?php echo esc_html($constant); ?></code> is defined, but its file is missing or unreadable.</small>
+                                        <?php endif; ?>
                                     </p>
                                 <?php endif; ?>
                                 <p class="description">
@@ -650,7 +658,9 @@ class AdminInterface
                                     2. Create a new Service Account (or use existing)<br>
                                     3. Create a JSON key and download it<br>
                                     4. In GA4 Admin, add the service account email as a Viewer<br>
-                                    5. Paste the entire JSON contents above
+                                    5. Paste the entire JSON contents above, or (recommended, keeps the private key out of the database) add to wp-config.php:<br>
+                                    <code>define('SPOKO_REST_GA4_CREDENTIALS', '/path/outside/web-root/ga4-service-account.json');</code><br>
+                                    The constant can also hold the JSON itself.
                                 </p>
                             </td>
                         </tr>

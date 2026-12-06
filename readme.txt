@@ -168,6 +168,14 @@ No, the plugin is optimized for performance and only adds minimal processing to 
 
 == Changelog ==
 
+= Unreleased =
+* Security: `translations_data` on posts and pages lists only published translations. Draft, pending, private and scheduled translations are no longer returned (they were visible to guests), and a password-protected translation's excerpt is empty
+* Security: `GET /spoko/v1/menus` lists only the navbar menus mapped in the settings unless the user can `edit_theme_options`; `/menus/{slug}` and `/navbar/{lang}` are unchanged
+* Security: `lang` of `GET /spoko/v1/posts/popular` must be a registered Polylang language slug (or empty); anything else is rejected with `400 rest_invalid_param`. Without Polylang, a lowercase slug is accepted and ignored
+* Security: GA4 Service Account credentials can come from the `SPOKO_REST_GA4_CREDENTIALS` constant in wp-config.php (the JSON itself, or the path to a JSON file outside the web root); the key saved on the settings page is used only when the constant is not defined
+* Security: Headless Mode rebuilds the redirect on the configured frontend origin and base path, keeps the request path, sends visitors to the frontend's base URL when the path contains dot segments, backslashes, control or encoded slash/dot characters, and redirects through `wp_redirect()`. A frontend URL that is not an absolute http(s) URL now shows the Headless Mode notice instead of redirecting
+* Fixed: `author_data.url` is the relative author archive link, as documented (it returned the profile website with its host stripped)
+
 = 1.2.0 =
 * Added: MCP Abilities feature &mdash; nineteen Abilities API endpoints (read/list, posts/pages/terms CRUD with Rank Math SEO + featured images, Polylang translation pairing, post translation with media duplication, attachment rewire, and internal-linking helpers list/suggest/apply) for headless content workflows
 * Added: Admin toggle "MCP Abilities" in Features Management

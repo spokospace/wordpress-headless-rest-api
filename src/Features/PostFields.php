@@ -89,7 +89,7 @@ class PostFields
                 'slug' => $author->user_nicename,
                 'avatar' => get_avatar_url($author_id),
                 'description' => $author->description,
-                'url' => wp_make_link_relative($author->user_url)
+                'url' => wp_make_link_relative(get_author_posts_url($author_id, $author->user_nicename))
             ];
         } catch (\Exception $e) {
             $this->logger->logError('Error getting author data', ['post_id' => $post['id'], 'error' => $e->getMessage()]);
@@ -166,41 +166,63 @@ class PostFields
         }
     }
 
+    /**
+     * Published translations only: drafts, pending, private and scheduled translations are left out,
+     * for every reader, because the cached value is shared between users. An attachment counts as
+     * published when it is unattached or its parent is (get_post_status() resolves `inherit`).
+     */
     public function getTranslationsData(array $post): ?array
     {
-        return $this->cache->get('post', $post['id'], function() use ($post) {
-            try {
-                if (!function_exists('pll_get_post')) {
-                    return null;
-                }
+        $translations = $this->cache->get('post', $post['id'], fn() => $this->buildTranslationsData($post));
 
-                $translations = [];
-                $languages = pll_languages_list();
+        if ($translations === null) {
+            return null;
+        }
 
-                foreach ($languages as $lang) {
-                    $translationId = pll_get_post($post['id'], $lang);
-                    if ($translationId) {
-                        $translatedPost = get_post($translationId);
-                        if ($translatedPost) {
-                            $translations[$lang] = [
-                                'id' => $translationId,
-                                'title' => $translatedPost->post_title,
-                                'slug' => $translatedPost->post_name,
-                                'link' => wp_make_link_relative(get_permalink($translationId)),
-                                'excerpt' => $translatedPost->post_excerpt,
-                                'status' => $translatedPost->post_status,
-                                'featured_image' => get_post_thumbnail_id($translationId)
-                            ];
-                        }
-                    }
-                }
+        // Filtered on read, not when cached: a cached entry outlives status changes (nothing clears it
+        // on save), so a translation hides as soon as it is unpublished and shows as soon as it is published.
+        _prime_post_caches(array_column($translations, 'id'), false, false);
 
-                return $this->cache->sanitizeData($translations);
-            } catch (\Exception $e) {
-                $this->logger->logError('Error getting post translations', ['post_id' => $post['id'], 'error' => $e->getMessage()]);
+        return array_filter(
+            $translations,
+            fn(array $translation): bool => get_post_status($translation['id']) === 'publish'
+        );
+    }
+
+    private function buildTranslationsData(array $post): ?array
+    {
+        try {
+            if (!function_exists('pll_get_post')) {
                 return null;
             }
-        });
+
+            $translations = [];
+
+            foreach (pll_languages_list() as $lang) {
+                $translationId = pll_get_post($post['id'], $lang);
+                $translatedPost = $translationId ? get_post($translationId) : null;
+
+                if (!$translatedPost) {
+                    continue;
+                }
+
+                $translations[$lang] = [
+                    'id' => $translationId,
+                    'title' => $translatedPost->post_title,
+                    'slug' => $translatedPost->post_name,
+                    'link' => wp_make_link_relative(get_permalink($translationId)),
+                    // Core REST hides the excerpt of a password-protected post; so do we.
+                    'excerpt' => $translatedPost->post_password === '' ? $translatedPost->post_excerpt : '',
+                    'status' => $translatedPost->post_status,
+                    'featured_image' => get_post_thumbnail_id($translationId)
+                ];
+            }
+
+            return $this->cache->sanitizeData($translations);
+        } catch (\Exception $e) {
+            $this->logger->logError('Error getting post translations', ['post_id' => $post['id'], 'error' => $e->getMessage()]);
+            return null;
+        }
     }
 
     public function getRelativeLink(array $post): string

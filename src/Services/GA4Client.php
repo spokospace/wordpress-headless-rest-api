@@ -19,6 +19,9 @@ class GA4Client
     private const TOKEN_CACHE_KEY = 'spoko_ga4_access_token';
     private const TOKEN_CACHE_GROUP = 'spoko_rest_api';
 
+    /** wp-config.php constant with the Service Account JSON, or the path to the JSON file. */
+    public const CREDENTIALS_CONSTANT = 'SPOKO_REST_GA4_CREDENTIALS';
+
     private ?array $credentials = null;
     private ?string $accessToken = null;
     private string $lastError = '';
@@ -139,7 +142,30 @@ class GA4Client
     }
 
     /**
-     * Parse credentials from stored option
+     * Where the Service Account JSON comes from, in order:
+     * 1. the SPOKO_REST_GA4_CREDENTIALS constant in wp-config.php, holding either the JSON itself
+     *    or the absolute path to the JSON file (keep that file outside the web root);
+     * 2. the spoko_rest_ga4_credentials option saved from the settings page (fallback).
+     *
+     * @return array{source: 'constant'|'file'|'option', json: string} (json is '' when nothing is configured)
+     */
+    public static function credentialsSource(): array
+    {
+        if (defined(self::CREDENTIALS_CONSTANT)) {
+            $value = trim((string) constant(self::CREDENTIALS_CONSTANT));
+
+            if (str_starts_with($value, '{')) {
+                return ['source' => 'constant', 'json' => $value];
+            }
+
+            return ['source' => 'file', 'json' => is_readable($value) ? (string) file_get_contents($value) : ''];
+        }
+
+        return ['source' => 'option', 'json' => (string) get_option('spoko_rest_ga4_credentials', '')];
+    }
+
+    /**
+     * Parse the Service Account credentials (see credentialsSource())
      */
     private function getCredentials(): ?array
     {
@@ -147,14 +173,17 @@ class GA4Client
             return $this->credentials;
         }
 
-        $credentialsJson = get_option('spoko_rest_ga4_credentials', '');
-        if (empty($credentialsJson)) {
+        ['source' => $source, 'json' => $credentialsJson] = self::credentialsSource();
+        if ($credentialsJson === '') {
+            if ($source === 'file') {
+                $this->logger->logError('GA4: credentials file from ' . self::CREDENTIALS_CONSTANT . ' is missing or unreadable');
+            }
             return null;
         }
 
         $credentials = json_decode($credentialsJson, true);
         if (!$credentials || !isset($credentials['client_email'], $credentials['private_key'])) {
-            $this->logger->logError('GA4: Invalid credentials format');
+            $this->logger->logError('GA4: Invalid credentials format', ['source' => $source]);
             return null;
         }
 
