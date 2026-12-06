@@ -63,35 +63,6 @@ Configurable via admin panel:
 - **Anonymous Comments** - Allow posting comments via REST API without authentication
 - **Comment Notifications** - Automatic email notifications to moderators when new comments are created via REST API
 
-### MCP Abilities (Optional, requires WordPress 6.9+)
-Registers WordPress 6.9 Abilities API endpoints for headless content workflows. Pair with [WordPress/mcp-adapter](https://github.com/WordPress/mcp-adapter) to expose them over MCP so AI tools (Claude Code, Cursor) and VS Code can manage content programmatically.
-
-Nineteen abilities under category `spoko-content`:
-
-| Ability | Capability | Notes |
-|---|---|---|
-| `spoko/posts-get` | `read_post` on the target ID | returns title, content, taxonomies, featured image, Rank Math SEO fields |
-| `spoko/pages-get` | `read_post` on the target ID | returns title, content, parent, featured image, Rank Math SEO fields |
-| `spoko/posts-list` | `edit_posts` | paginated; authors without `edit_others_posts` see public posts + their own non-public; respects `read_private_posts` |
-| `spoko/posts-create` | `publish_posts` for publish/private/future, else `edit_posts` | accepts categories/tags/featured image/SEO; validates term and attachment IDs |
-| `spoko/posts-update` | `edit_post` on the target ID | post_type guard; extra `publish_posts` check when transitioning to publish; rejects no-op updates |
-| `spoko/posts-delete` | `delete_post` on the target ID | post_type guard; no-ops on already-trashed posts unless `force=true` |
-| `spoko/pages-create` | `publish_pages` for publish/private/future, else `edit_pages` | validates `parent_id` is a page |
-| `spoko/pages-update` | `edit_page` on the target ID | post_type guard; extra `publish_pages` check when transitioning to publish; rejects no-op updates |
-| `spoko/pages-delete` | `delete_page` on the target ID | post_type guard; no-ops on already-trashed pages unless `force=true` |
-| `spoko/terms-create` | `manage_terms` on the taxonomy | resolved via the taxonomy cap object |
-| `spoko/terms-update` | same | rejects when term ID is not in the given taxonomy |
-| `spoko/terms-delete` | same | |
-| `spoko/translations-link` | `edit_posts` + `edit_post` on every input ID | additive; rejects multi-group fusion, duplicate post IDs, and language-slot conflicts; validates language codes against Polylang |
-| `spoko/translations-unlink` | `edit_post` on the target ID | |
-| `spoko/posts-translate` | `edit_post` on source + `edit_posts` (plus `publish_posts` when `overrides.status` is publish/private/future) | duplicates source into a new language, links via Polylang, maps categories/tags to their target-language translations, optionally translates referenced media; SEO via `overrides.seo` |
-| `spoko/attachments-rewire` | `edit_post` on the target post | rewires existing image references to language-correct attachment copies; backfill helper for posts that pre-date media translation |
-| `spoko/posts-links-list` | `read_post` on the target ID | audits every `<a>` in paragraphs/list-items; returns href, anchor, is_internal, target_post_id |
-| `spoko/posts-links-suggest` | `read_post` on the target ID | scans body for substrings matching titles of other published posts in the same Polylang language; returns anchor + target_url ready for `posts-links-apply` |
-| `spoko/posts-links-apply` | `edit_post` on the target ID | inserts/removes anchors via an operations list; auto-resolves `target_post_id` to the same-language translation; `dry_run=true` returns preview without saving |
-
-Each ability validates input/output via JSON Schema, enforces WordPress capabilities in `permission_callback`, and carries MCP annotations (`readonly` / `destructive` / `idempotent`). All abilities set `meta.mcp.public = true`, so the mcp-adapter default server (`mcp-adapter-discover-abilities` / `-execute-ability`) exposes them; the per-user capability checks still apply. Toggleable from **Headless REST API → Features Management → MCP Abilities**. Silently no-ops on WordPress < 6.9.
-
 ### Headless Mode (Optional)
 Complete headless WordPress functionality:
 - **Frontend Redirect** - Automatically redirects all visitors to your headless frontend application
