@@ -289,5 +289,13 @@ To use the GA4 Popular Posts feature, you need to configure Google Analytics 4 a
 3. Enable the feature
 4. Enter your GA4 Property ID (numeric, e.g., `123456789`)
 5. Paste the entire JSON credentials content
+
+To keep the private key out of the database, define the credentials in `wp-config.php` instead of
+pasting them; the constant wins over the saved key:
+
+```php
+// Path to the JSON key file, kept outside the web root (or the JSON string itself)
+define('SPOKO_REST_GA4_CREDENTIALS', '/home/example/ga4-service-account.json');
+```
 6. Set cache duration (recommended: 6 hours)
 7. Save settings
