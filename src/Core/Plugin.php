@@ -20,7 +20,6 @@ use Spoko\EnhancedRestAPI\Features\{
     PostCounters,
     MenusEndpoint
 };
-use Spoko\EnhancedRestAPI\Features\Mcp\AbilitiesFeature;
 use Spoko\EnhancedRestAPI\Services\{
     TranslationCache,
     ErrorLogger,
@@ -29,6 +28,10 @@ use Spoko\EnhancedRestAPI\Services\{
 
 final class Plugin extends Singleton
 {
+    /** Bump when an upgrade step is added to upgrade(). */
+    private const SCHEMA_VERSION = 1;
+    private const SCHEMA_OPTION = 'spoko_rest_schema_version';
+
     private ErrorLogger $logger;
     private TranslationCache $cache;
     private GA4Client $ga4Client;
@@ -36,6 +39,7 @@ final class Plugin extends Singleton
 
     protected function __construct()
     {
+        $this->upgrade();
         $this->logger = new ErrorLogger();
         $this->cache = new TranslationCache($this->logger);
         $this->ga4Client = new GA4Client($this->logger);
@@ -45,6 +49,25 @@ final class Plugin extends Singleton
         // IMPORTANT: Call registerGlobalFeatures immediately since we're already on the init hook
         // (can't hook to init:1 when we're being called from init:10)
         $this->registerGlobalFeatures();
+    }
+
+    /**
+     * One-off clean-ups for sites updated from an older version. The stored version is
+     * autoloaded, so a site that is up to date pays no extra query.
+     */
+    private function upgrade(): void
+    {
+        $from = (int) get_option(self::SCHEMA_OPTION, 0);
+        if ($from >= self::SCHEMA_VERSION) {
+            return;
+        }
+
+        if ($from < 1) {
+            // The MCP abilities moved to Spoko Content Editor for MCP; their switch is gone.
+            delete_option('spoko_rest_mcp_abilities_enabled');
+        }
+
+        update_option(self::SCHEMA_OPTION, self::SCHEMA_VERSION, true);
     }
 
     private function initFeatures(): void
@@ -65,7 +88,6 @@ final class Plugin extends Singleton
             new CategoryFeaturedImage(),
             new PostCounters($this->logger),
             new MenusEndpoint(),
-            new AbilitiesFeature(),
         ];
     }
 
@@ -91,7 +113,7 @@ final class Plugin extends Singleton
         foreach ($this->features as $feature) {
             // Only register HeadlessMode, AdminInterface and CategoryFeaturedImage here
             // Other features will be registered via their specific hooks
-            if ($feature instanceof HeadlessMode || $feature instanceof AdminInterface || $feature instanceof CategoryFeaturedImage || $feature instanceof AbilitiesFeature) {
+            if ($feature instanceof HeadlessMode || $feature instanceof AdminInterface || $feature instanceof CategoryFeaturedImage) {
                 if (method_exists($feature, 'register')) {
                     $feature->register();
                 }
@@ -103,7 +125,7 @@ final class Plugin extends Singleton
     {
         foreach ($this->features as $feature) {
             // Skip features already registered globally
-            if ($feature instanceof HeadlessMode || $feature instanceof AdminInterface || $feature instanceof CategoryFeaturedImage || $feature instanceof AbilitiesFeature) {
+            if ($feature instanceof HeadlessMode || $feature instanceof AdminInterface || $feature instanceof CategoryFeaturedImage) {
                 continue;
             }
 
@@ -129,7 +151,7 @@ final class Plugin extends Singleton
     {
         foreach ($this->features as $feature) {
             // Skip features already registered globally
-            if ($feature instanceof HeadlessMode || $feature instanceof AdminInterface || $feature instanceof CategoryFeaturedImage || $feature instanceof AbilitiesFeature) {
+            if ($feature instanceof HeadlessMode || $feature instanceof AdminInterface || $feature instanceof CategoryFeaturedImage) {
                 continue;
             }
 

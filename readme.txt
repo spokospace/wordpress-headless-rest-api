@@ -1,6 +1,6 @@
 === Spoko Headless REST API ===
 Contributors: spoko
-Tags: rest-api, headless, cms, api, polylang, multilingual, astro, nextjs, mcp, abilities-api, ai
+Tags: rest-api, headless, cms, api, polylang, multilingual, astro, nextjs
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 8.3
@@ -82,26 +82,6 @@ Configurable via admin panel:
 * Anonymous Comments - Allow posting comments via REST API without authentication
 * Comment Notifications - Automatic email notifications to moderators when new comments are created via REST API
 
-**MCP Abilities (Optional, requires WordPress 6.9+)**
-
-Registers WordPress 6.9 Abilities API endpoints for headless content workflows. Pair with [WordPress/mcp-adapter](https://github.com/WordPress/mcp-adapter) to expose them over MCP so AI tools (Claude Code, Cursor) and VS Code can manage content programmatically.
-
-Nineteen abilities under category `spoko-content`:
-
-* `spoko/posts-get`, `pages-get` &mdash; single-item read with Rank Math SEO fields
-* `spoko/posts-list` &mdash; paginated post listing (capability-filtered: authors without `edit_others_posts` see public posts plus their own non-public)
-* `spoko/posts-create`, `posts-update`, `posts-delete` &mdash; CRUD on posts (with categories, tags, featured image, Rank Math SEO)
-* `spoko/pages-create`, `pages-update`, `pages-delete` &mdash; CRUD on pages (with parent validation, featured image, Rank Math SEO)
-* `spoko/terms-create`, `terms-update`, `terms-delete` &mdash; categories and tags
-* `spoko/translations-link`, `translations-unlink` &mdash; Polylang translation pairing (registered only when Polylang is active)
-* `spoko/posts-translate` &mdash; duplicate a post into a new language, map its categories/tags to target-language translations, and translate referenced media (Polylang only)
-* `spoko/attachments-rewire` &mdash; backfill helper that rewires image references on an existing post to language-correct attachment copies (Polylang only)
-* `spoko/posts-links-list` &mdash; audit every anchor in a post or page (paragraphs/list-items only)
-* `spoko/posts-links-suggest` &mdash; scan for substrings matching titles of other published posts in the same Polylang language; returns ready-to-apply anchor + target_url
-* `spoko/posts-links-apply` &mdash; insert/remove anchors via an operations list; auto-resolves `target_post_id` to the same-language translation; `dry_run=true` returns preview without saving
-
-Each ability validates input/output via JSON Schema, enforces WordPress capabilities in `permission_callback` (status-aware for posts/pages), and carries MCP annotations (`readonly` / `destructive` / `idempotent`). All abilities set `meta.mcp.public = true` so the mcp-adapter default server exposes them. The feature is toggleable from the admin settings page and silently no-ops on WordPress &lt; 6.9.
-
 **Headless Mode (Optional)**
 
 Complete headless WordPress functionality:
@@ -169,6 +149,9 @@ No, the plugin is optimized for performance and only adds minimal processing to 
 == Changelog ==
 
 = Unreleased =
+* Removed: the MCP abilities (`spoko/*` in the `spoko-content` category) and their "MCP Abilities" switch. They moved to Spoko Content Editor for MCP, which edits drafts only and asks a person before publishing. Its counterparts: `find-posts`, `get-blocks`, `create-draft`, `update-draft`, `create-term`, `check-links`. Still to come there: Rank Math SEO fields, media translation, attachments rewire and internal-link suggestions. Sites that use these abilities (polo.blue) stay on 1.2.0 until that work is done.
+* Removed: the `spoko_rest_mcp_abilities_enabled` option, deleted on update.
+* Removing the MCP abilities does not change the REST output (`spoko/v1` routes and the extra fields).
 * Security: `translations_data` on posts and pages lists only published translations. Draft, pending, private and scheduled translations are no longer returned (they were visible to guests), and a password-protected translation's excerpt is empty
 * Security: `GET /spoko/v1/menus` lists only the navbar menus mapped in the settings unless the user can `edit_theme_options`; `/menus/{slug}` and `/navbar/{lang}` are unchanged
 * Security: `lang` of `GET /spoko/v1/posts/popular` must be a registered Polylang language slug (or empty); anything else is rejected with `400 rest_invalid_param`. Without Polylang, a lowercase slug is accepted and ignored
