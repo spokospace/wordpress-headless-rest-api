@@ -12,7 +12,8 @@ jQuery(document).ready(function ($) {
 
         if (postId > 0) {
             var $row = $('#post-' + postId);
-            var excerpt = $('#excerpt-' + postId, $row).data('excerpt') || '';
+            // attr(), not data(): data() turns "false", "123" or "[...]" into other types.
+            var excerpt = $('#excerpt-' + postId, $row).attr('data-excerpt') || '';
             $('textarea[name="excerpt"]', '.inline-edit-row').val(excerpt).trigger('change');
         }
     };

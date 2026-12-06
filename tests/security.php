@@ -24,6 +24,7 @@ namespace {
     function current_user_can($cap) { return in_array($cap, $GLOBALS['can'], true); }
     function wp_cache_get($key, $group = '') { return $GLOBALS['cache'][$key] ?? false; }
     function wp_cache_set($key, $value, $group = '', $expire = 0) { $GLOBALS['cache'][$key] = $value; return true; }
+    function wp_cache_get_last_changed($group) { return '1'; }
     function get_post($id) { return $GLOBALS['posts'][$id] ?? null; }
     function get_post_status($post) {
         $post = is_object($post) ? $post : ($GLOBALS['posts'][$post] ?? null);
@@ -56,7 +57,7 @@ namespace {
     class WP_Error {}
 
     $src = dirname(__DIR__) . '/src';
-    foreach (['Services/ErrorLogger', 'Services/TranslationCache', 'Services/GA4Client', 'Features/PostFields',
+    foreach (['Services/ErrorLogger', 'Services/CacheVersion', 'Services/TranslationCache', 'Services/GA4Client', 'Features/PostFields',
         'Features/MenusEndpoint', 'Features/GA4PopularPosts', 'Features/HeadlessMode'] as $file) {
         require "$src/$file.php";
     }

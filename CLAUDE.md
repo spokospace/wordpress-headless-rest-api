@@ -32,7 +32,8 @@ src/
 │   └── ...
 ├── Services/
 │   ├── ErrorLogger.php     # Debug logging
-│   ├── TranslationCache.php # Object/Redis cache wrapper
+│   ├── CacheVersion.php    # Versioned object cache keys (invalidation)
+│   ├── TranslationCache.php # Cached translations_data
 │   └── GA4Client.php       # Google Analytics 4 API client
 └── Helpers/
     └── LinkHelper.php      # URL utilities
@@ -136,7 +137,14 @@ const posts = await fetch(`${WP_API}/wp/v2/posts?_embed`);
 ## Caching
 
 - Uses WordPress Object Cache (Redis when available)
-- Cache group: `spoko_rest_api`
+- Cache group: `spoko_rest_api` (`CacheVersion::GROUP`)
+- Build every key with `CacheVersion::key()`. It carries two stamps: a content stamp, bumped when a
+  post is saved, deleted or linked as a translation and when a term or attachment changes (meta-only
+  writes such as the editor lock do not bump it), and a settings stamp, bumped on a `spoko_rest_*`,
+  permalink, front page or Polylang option change and on "Clear cache". Data that does not depend on
+  posts (the GA4 pageviews) uses `key($name, false)`, which skips the content stamp. Never delete
+  entries one by one and never call `wp_cache_flush()`. A new cached value that depends on another
+  event needs that event in `CacheVersion::register()`
 - Configurable TTL per feature
 - Manual cache clear via admin panel
 

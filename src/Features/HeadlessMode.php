@@ -131,11 +131,35 @@ class HeadlessMode
      */
     private function redirect(string $url): void
     {
-        // Allow the configured frontend's host only; buildRedirectUrl() rebuilt the URL on it.
-        $host = strtolower((string) wp_parse_url((string) get_option('spoko_rest_headless_client_url', ''), PHP_URL_HOST));
-        add_filter('allowed_redirect_hosts', static fn(array $hosts): array => array_merge($hosts, [$host]));
-        wp_safe_redirect($url, 301, 'Spoko Headless REST API');
+        $safeUrl = self::validateRedirectUrl($url);
+
+        // Never let wp_safe_redirect() fall back to wp-admin: a 301 there would be cached by
+        // every visitor's browser. Show the notice instead.
+        if ($safeUrl === null) {
+            $this->logger->logError('Headless Mode: redirect URL rejected', ['url' => $url]);
+            $this->showHeadlessMessage();
+            exit;
+        }
+
+        // Validated just above by wp_validate_redirect(), with the frontend's host allowed.
+        wp_redirect($safeUrl, 301, 'Spoko Headless REST API'); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
         exit;
+    }
+
+    /**
+     * The URL from buildRedirectUrl() as wp_validate_redirect() returns it, with the URL's own host
+     * (the configured frontend's, rebuilt by buildRedirectUrl()) allowed; null when it is rejected.
+     */
+    public static function validateRedirectUrl(string $url): ?string
+    {
+        $host = (string) wp_parse_url($url, PHP_URL_HOST);
+        $allowHost = static fn(array $hosts): array => array_merge($hosts, [$host]);
+
+        add_filter('allowed_redirect_hosts', $allowHost);
+        $safeUrl = wp_validate_redirect($url);
+        remove_filter('allowed_redirect_hosts', $allowHost);
+
+        return $safeUrl === '' ? null : $safeUrl;
     }
 
     /**

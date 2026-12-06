@@ -47,7 +47,13 @@ function spoko_rest_uninstall_site(): void
     foreach ($options as $option) {
         delete_option($option);
     }
+
+    // A persistent object cache keeps the plugin's entries, among them the GA4 access token: flushed
+    // where the backend can flush a group, otherwise left to expire (the token within an hour).
+    Spoko\EnhancedRestAPI\Services\CacheVersion::purge();
 }
+
+require_once __DIR__ . '/src/Services/CacheVersion.php';
 
 if (is_multisite()) {
     foreach (get_sites(['fields' => 'ids', 'number' => 0]) as $spoko_rest_site_id) {

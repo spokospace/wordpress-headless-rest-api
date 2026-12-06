@@ -23,6 +23,7 @@ use Spoko\EnhancedRestAPI\Features\{
     MenusEndpoint
 };
 use Spoko\EnhancedRestAPI\Services\{
+    CacheVersion,
     TranslationCache,
     ErrorLogger,
     GA4Client
@@ -30,9 +31,8 @@ use Spoko\EnhancedRestAPI\Services\{
 
 final class Plugin extends Singleton
 {
-    /** Plugin version (the main file's Version header); also busts the asset caches. */
+    /** Must equal the main file's Version header (tests/cache.php checks it); also busts the asset caches. */
     public const VERSION = '1.2.0';
-
 
     /** Bump when an upgrade step is added to upgrade(). */
     private const SCHEMA_VERSION = 1;
@@ -117,14 +117,14 @@ final class Plugin extends Singleton
         // Initialize admin features (metaboxes, columns, etc.) - separate from REST
         add_action('admin_init', [$this, 'registerAdminFeatures']);
 
-        // A saved post or term makes its translation group's cached translations_data stale
-        add_action('save_post_post', [$this->cache, 'forgetPost']);
-        add_action('save_post_page', [$this->cache, 'forgetPost']);
-        add_action('edited_term', [$this->cache, 'forgetTerm']);
+        // Post, term and settings changes make the cached entries stale
+        CacheVersion::register();
 
         // Another plugin may add or drop the wp_terms.term_order column
-        add_action('activated_plugin', [TermOrder::class, 'forgetColumnCheck']);
-        add_action('deactivated_plugin', [TermOrder::class, 'forgetColumnCheck']);
+        add_action('activated_plugin', [TermOrder::class, 'forgetColumnCheck'], 10, 2);
+        add_action('deactivated_plugin', [TermOrder::class, 'forgetColumnCheck'], 10, 2);
+        // Plugins are deleted for the whole network.
+        add_action('deleted_plugin', static fn() => TermOrder::forgetColumnCheck('', true));
     }
 
     /**

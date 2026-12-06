@@ -6,7 +6,7 @@ namespace Spoko\EnhancedRestAPI\Features;
 
 defined('ABSPATH') || exit;
 
-use Spoko\EnhancedRestAPI\Services\{ErrorLogger, GA4Client};
+use Spoko\EnhancedRestAPI\Services\{CacheVersion, ErrorLogger, GA4Client};
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -25,8 +25,8 @@ class GA4PopularPosts
     private const REST_NAMESPACE = 'spoko/v1';
     private const REST_ROUTE = '/posts/popular';
     private const DEFAULT_LIMIT = 20;
-    private const CACHE_GROUP = 'spoko_rest_api';
     private const CACHE_KEY_PREFIX = 'ga4_popular_';
+    private const PAGEVIEWS_KEY_PREFIX = 'ga4_pageviews_';
 
     public function __construct(
         private ErrorLogger $logger,
@@ -109,73 +109,79 @@ class GA4PopularPosts
             ], 503);
         }
 
-        // Generate cache key
-        $cacheKey = $this->getCacheKey($period, $lang);
         $cacheDuration = (int) get_option('spoko_rest_ga4_cache_hours', 6) * HOUR_IN_SECONDS;
 
-        // Try to get from cache
-        $cachedData = wp_cache_get($cacheKey, self::CACHE_GROUP);
-        if ($cachedData !== false) {
-            return $this->formatResponse($cachedData, $limit, $period, $lang, true);
+        // The formatted list holds titles, excerpts and status, so its key follows post and term
+        // changes (CacheVersion). The GA4 pageviews, already matched to post IDs, are cached apart
+        // for the whole cache duration: after a post edit the list is formatted again from them,
+        // without asking GA4 or matching the paths again.
+        $postsKey = CacheVersion::key(self::CACHE_KEY_PREFIX . $period . ($lang ? "_{$lang}" : ''));
+        $cachedPosts = wp_cache_get($postsKey, CacheVersion::GROUP);
+        if ($cachedPosts !== false) {
+            return $this->formatResponse($cachedPosts, $limit, $period, $lang, true);
         }
 
-        // Fetch from GA4
-        $ga4Data = $this->ga4Client->fetchPageViews($propertyId, $period, 100);
+        $pageviewsKey = CacheVersion::key(self::PAGEVIEWS_KEY_PREFIX . $period, false);
+        $pageviews = wp_cache_get($pageviewsKey, CacheVersion::GROUP);
+        $fromCache = $pageviews !== false;
 
-        if (empty($ga4Data)) {
-            // Return empty result if GA4 returns no data
-            return $this->formatResponse([], $limit, $period, $lang, false);
+        if (!$fromCache) {
+            $ga4Data = $this->ga4Client->fetchPageViews($propertyId, $period, 100);
+            if (empty($ga4Data)) {
+                // Return empty result if GA4 returns no data
+                return $this->formatResponse([], $limit, $period, $lang, false);
+            }
+            $pageviews = $this->mapPathsToPostIds($ga4Data);
+            wp_cache_set($pageviewsKey, $pageviews, CacheVersion::GROUP, $cacheDuration);
         }
 
-        // Map paths to posts
-        $posts = $this->mapPathsToPosts($ga4Data, $lang);
+        $posts = $this->formatPosts($pageviews, $lang);
+        wp_cache_set($postsKey, $posts, CacheVersion::GROUP, $cacheDuration);
 
-        // Cache the results
-        wp_cache_set($cacheKey, $posts, self::CACHE_GROUP, $cacheDuration);
-
-        return $this->formatResponse($posts, $limit, $period, $lang, false);
+        return $this->formatResponse($posts, $limit, $period, $lang, $fromCache);
     }
 
     /**
-     * Map GA4 URL paths to WordPress posts
+     * Match GA4 URL paths to post IDs: [post ID => pageviews], most viewed first, each post once.
      */
-    private function mapPathsToPosts(array $ga4Data, ?string $lang): array
+    private function mapPathsToPostIds(array $ga4Data): array
     {
-        $posts = [];
-        $seenIds = [];
+        $pageviews = [];
 
         foreach ($ga4Data as $item) {
             $path = $item['path'];
-            $pageviews = $item['pageviews'];
 
-            // Try to find post by URL
-            $postId = url_to_postid(home_url($path));
+            // Try to find post by URL, then by the slug in the path
+            $postId = url_to_postid(home_url($path)) ?: $this->findPostBySlug($path);
 
-            // If not found, try slug-based lookup
-            if (!$postId) {
-                $postId = $this->findPostBySlug($path);
+            if ($postId && !isset($pageviews[$postId])) {
+                $pageviews[$postId] = (int) $item['pageviews'];
             }
+        }
 
-            if (!$postId || isset($seenIds[$postId])) {
-                continue;
-            }
+        return $pageviews;
+    }
 
-            // Get post object
+    /**
+     * The published posts among [post ID => pageviews], in the requested language, formatted.
+     */
+    private function formatPosts(array $pageviews, ?string $lang): array
+    {
+        _prime_post_caches(array_keys($pageviews));
+        $posts = [];
+
+        foreach ($pageviews as $postId => $views) {
             $post = get_post($postId);
             if (!$post || $post->post_status !== 'publish' || $post->post_type !== 'post') {
                 continue;
             }
 
             // Filter by language if specified (Polylang)
-            if ($lang && function_exists('pll_get_post_language')) {
-                $postLang = pll_get_post_language($postId, 'slug');
-                if ($postLang !== $lang) {
-                    continue;
-                }
+            if ($lang && function_exists('pll_get_post_language') && pll_get_post_language($postId, 'slug') !== $lang) {
+                continue;
             }
 
-            $seenIds[$postId] = true;
-            $posts[] = $this->formatPostData($post, $pageviews);
+            $posts[] = $this->formatPostData($post, $views);
         }
 
         return $posts;
@@ -314,17 +320,5 @@ class GA4PopularPosts
             'slug' => $category->slug,
             'link' => wp_make_link_relative(get_category_link($category->term_id))
         ], $categories);
-    }
-
-    /**
-     * Generate cache key
-     */
-    private function getCacheKey(string $period, ?string $lang): string
-    {
-        $key = self::CACHE_KEY_PREFIX . $period;
-        if ($lang) {
-            $key .= "_{$lang}";
-        }
-        return $key;
     }
 }

@@ -183,8 +183,8 @@ class AdminInterface
         // Remove trailing slash for consistency
         $client_url = rtrim($client_url, '/');
 
-        // Validate URL format if not empty
-        if (!empty($client_url) && !filter_var($client_url, FILTER_VALIDATE_URL)) {
+        // Keep only a URL the redirect can use (an absolute http(s) URL with a plain host)
+        if ($client_url !== '' && HeadlessMode::buildRedirectUrl($client_url, '') === null) {
             // Don't save invalid URLs
             $client_url = '';
         }
