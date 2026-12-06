@@ -13,7 +13,8 @@ use WP_Error;
  *
  * Endpoints:
  * - GET /wp-json/spoko/v1/navbar/{lang} - Get navbar menu for specific language (pl, en)
- * - GET /wp-json/spoko/v1/menus - List all menus (for admin selection)
+ * - GET /wp-json/spoko/v1/menus - List menus: all of them for users who can edit_theme_options,
+ *   only the navbar menus mapped in the settings for everyone else
  * - GET /wp-json/spoko/v1/menus/{slug} - Get any menu by slug
  */
 class MenusEndpoint
@@ -44,7 +45,7 @@ class MenusEndpoint
             ]
         ]);
 
-        // GET /menus - List all menus (useful for admin dropdown)
+        // GET /menus - List menus (all for theme editors, the mapped navbar menus for guests)
         register_rest_route(self::REST_NAMESPACE, '/menus', [
             'methods' => 'GET',
             'callback' => [$this, 'getAllMenus'],
@@ -107,6 +108,12 @@ class MenusEndpoint
     public function getAllMenus(WP_REST_Request $request): WP_REST_Response
     {
         $menus = wp_get_nav_menus();
+
+        // Guests see only what the frontend needs: the menus mapped to the navbar in the settings.
+        if (!current_user_can('edit_theme_options')) {
+            $mapped = array_filter([self::getConfiguredMenu('pl'), self::getConfiguredMenu('en')]);
+            $menus = array_values(array_filter($menus, fn($menu) => in_array($menu->slug, $mapped, true)));
+        }
 
         $response = array_map(fn($menu) => [
             'term_id' => $menu->term_id,

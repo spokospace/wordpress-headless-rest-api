@@ -1,0 +1,208 @@
+<?php
+/**
+ * Tests for the security fixes of slice S3 (FR-001, FR-002, FR-003, FR-006, FR-007, FR-011), with
+ * the WordPress functions they call stubbed (no WordPress or database needed).
+ *
+ * Run: php tests/security.php
+ */
+
+declare(strict_types=1);
+
+namespace {
+    const HOUR_IN_SECONDS = 3600;
+
+    // State the stubs read; each test sets what it needs.
+    $GLOBALS['options'] = [];
+    $GLOBALS['can'] = [];
+    $GLOBALS['posts'] = [];
+    $GLOBALS['translations'] = [];
+    $GLOBALS['cache'] = [];
+    $GLOBALS['menus'] = [];
+
+    function get_option($name, $default = false) { return $GLOBALS['options'][$name] ?? $default; }
+    function current_user_can($cap) { return in_array($cap, $GLOBALS['can'], true); }
+    function wp_cache_get($key, $group = '') { return $GLOBALS['cache'][$key] ?? false; }
+    function wp_cache_set($key, $value, $group = '', $expire = 0) { $GLOBALS['cache'][$key] = $value; return true; }
+    function get_post($id) { return $GLOBALS['posts'][$id] ?? null; }
+    function get_post_status($post) {
+        $post = is_object($post) ? $post : ($GLOBALS['posts'][$post] ?? null);
+        if (!$post) {
+            return false;
+        }
+        // Like core: an attachment with `inherit` takes its parent's status, or is published when unattached.
+        if ($post->post_status === 'inherit') {
+            return $post->post_parent ? get_post_status($post->post_parent) : 'publish';
+        }
+        return $post->post_status;
+    }
+    function get_permalink($id) { return 'https://blog.example/' . $GLOBALS['posts'][$id]->post_name . '/'; }
+    function get_post_thumbnail_id($id) { return 0; }
+    function wp_make_link_relative($link) { return preg_replace('|^(https?:)?//[^/]+(/?.*)|i', '$2', $link); }
+    function pll_languages_list($args = []) { return ['pl', 'en']; }
+    function pll_get_post($id, $lang) { return $GLOBALS['translations'][$id][$lang] ?? 0; }
+    function get_userdata($id) {
+        return (object) ['display_name' => 'Jan', 'user_nicename' => 'jan', 'description' => '', 'user_url' => 'https://jan.example/me'];
+    }
+    function get_avatar_url($id) { return 'https://avatar.example/jan'; }
+    function get_author_posts_url($id, $nicename = '') { return 'https://blog.example/author/' . $nicename . '/'; }
+    function wp_get_nav_menus() { return $GLOBALS['menus']; }
+    function _prime_post_caches($ids, $terms = true, $meta = true) {}
+    function wp_parse_url($url) { return parse_url($url); }
+    function register_rest_route($namespace, $route, $args) { $GLOBALS['routes'][$namespace . $route] = $args; }
+
+    class WP_REST_Request {}
+    class WP_REST_Response { public function __construct(public $data = null, public $status = 200) {} }
+    class WP_Error {}
+
+    $src = dirname(__DIR__) . '/src';
+    foreach (['Services/ErrorLogger', 'Services/TranslationCache', 'Services/GA4Client', 'Features/PostFields',
+        'Features/MenusEndpoint', 'Features/GA4PopularPosts', 'Features/HeadlessMode'] as $file) {
+        require "$src/$file.php";
+    }
+
+    $pass = 0;
+    $fail = 0;
+    function check(string $name, bool $ok): void
+    {
+        global $pass, $fail;
+        echo ($ok ? 'PASS ' : 'FAIL ') . $name . "\n";
+        $ok ? $pass++ : $fail++;
+    }
+    function post(int $id, string $status, string $slug, string $password = '', int $parent = 0): object
+    {
+        return $GLOBALS['posts'][$id] = (object) [
+            'ID' => $id, 'post_status' => $status, 'post_name' => $slug, 'post_title' => ucfirst($slug),
+            'post_excerpt' => "Excerpt of $slug", 'post_password' => $password, 'post_parent' => $parent,
+        ];
+    }
+}
+
+namespace Spoko\EnhancedRestAPI\Tests {
+    use Spoko\EnhancedRestAPI\Features\{GA4PopularPosts, HeadlessMode, MenusEndpoint, PostFields};
+    use Spoko\EnhancedRestAPI\Services\{ErrorLogger, GA4Client, TranslationCache};
+
+    $logger = new ErrorLogger();
+    $fields = new PostFields($logger, new TranslationCache($logger));
+
+    // FR-001: only published translations, whoever asks.
+    foreach (['draft', 'pending', 'private', 'future'] as $i => $status) {
+        $GLOBALS['cache'] = [];
+        $source = 10 + $i * 2;
+        post($source, 'publish', "source-$status");
+        post($source + 1, $status, "translation-$status");
+        $GLOBALS['translations'][$source] = ['en' => $source, 'pl' => $source + 1];
+        $data = $fields->getTranslationsData(['id' => $source]);
+        check("FR-001 a $status translation is left out", !isset($data['pl']) && isset($data['en']));
+    }
+
+    $GLOBALS['cache'] = [];
+    post(30, 'publish', 'wpis');
+    post(31, 'publish', 'post', 'secret');
+    $GLOBALS['translations'][30] = ['pl' => 30, 'en' => 31];
+    $data = $fields->getTranslationsData(['id' => 30]);
+    check('FR-001 a published translation is kept with its link', ($data['en']['link'] ?? '') === '/post/');
+    check('FR-001 the status key stays (always publish)', ($data['en']['status'] ?? '') === 'publish');
+    check('FR-001 a password-protected translation has no excerpt', ($data['en']['excerpt'] ?? null) === '');
+    check('FR-001 an open translation keeps its excerpt', ($data['pl']['excerpt'] ?? '') === 'Excerpt of wpis');
+
+    // The cached entry outlives a status change: it is filtered again on read.
+    post(31, 'draft', 'post');
+    $data = $fields->getTranslationsData(['id' => 30]);
+    check('FR-001 a translation unpublished after caching is left out', !isset($data['en']) && isset($data['pl']));
+    post(31, 'publish', 'post');
+    $data = $fields->getTranslationsData(['id' => 30]);
+    check('FR-001 a translation published after caching shows up at once', isset($data['en']));
+
+    // Attachments (status `inherit`) follow their parent, as in core.
+    $GLOBALS['cache'] = [];
+    post(40, 'inherit', 'image-pl');
+    post(41, 'inherit', 'image-en');
+    post(42, 'draft', 'draft-parent');
+    post(43, 'inherit', 'image-de', '', 42);
+    $GLOBALS['translations'][40] = ['pl' => 40, 'en' => 41];
+    $data = $fields->getTranslationsData(['id' => 40]);
+    check('FR-001 an unattached image translation is kept, status inherit', ($data['en']['status'] ?? '') === 'inherit');
+    $GLOBALS['cache'] = [];
+    $GLOBALS['translations'][40] = ['pl' => 40, 'en' => 43];
+    $data = $fields->getTranslationsData(['id' => 40]);
+    check('FR-001 an image attached to a draft is left out', !isset($data['en']) && isset($data['pl']));
+
+    // FR-011: author_data.url is the relative author archive link, not the profile website.
+    $author = $fields->getAuthorData(['id' => 30, 'author' => 1]);
+    check('FR-011 author_data.url is the author archive', $author['url'] === '/author/jan/');
+
+    // FR-002: guests see only the mapped navbar menus; theme editors see all of them.
+    $GLOBALS['menus'] = [
+        (object) ['term_id' => 1, 'name' => 'Menu PL', 'slug' => 'pl-menu', 'description' => '', 'count' => 3],
+        (object) ['term_id' => 2, 'name' => 'Menu EN', 'slug' => 'en-menu', 'description' => '', 'count' => 3],
+        (object) ['term_id' => 3, 'name' => 'Internal', 'slug' => 'internal', 'description' => '', 'count' => 9],
+    ];
+    $GLOBALS['options'] = ['spoko_rest_menus_navbar_pl' => 'pl-menu', 'spoko_rest_menus_navbar_en' => 'en-menu'];
+    $endpoint = new MenusEndpoint();
+    $slugs = fn() => array_column($endpoint->getAllMenus(new \WP_REST_Request())->data, 'slug');
+    $GLOBALS['can'] = [];
+    check('FR-002 a guest gets only the mapped menus', $slugs() === ['pl-menu', 'en-menu']);
+    $GLOBALS['options'] = [];
+    check('FR-002 a guest gets nothing when no menu is mapped', $slugs() === []);
+    $GLOBALS['can'] = ['edit_theme_options'];
+    check('FR-002 a theme editor gets every menu', $slugs() === ['pl-menu', 'en-menu', 'internal']);
+
+    // FR-003: lang must be a registered language slug (core enforces `enum` and `pattern` before the callback).
+    $GLOBALS['options'] = ['spoko_rest_ga4_popular_enabled' => '1'];
+    (new GA4PopularPosts($logger, new GA4Client($logger)))->registerRestRoutes();
+    $lang = $GLOBALS['routes']['spoko/v1/posts/popular']['args']['lang'];
+    $accepts = fn(string $v): bool => in_array($v, $lang['enum'], true) && preg_match('/' . $lang['pattern'] . '/', $v);
+    check('FR-003 the registered languages are the enum, plus empty', $lang['enum'] === ['pl', 'en', '']);
+    check('FR-003 a registered language is accepted', $accepts('pl'));
+    check('FR-003 an empty lang is accepted (no filter)', $accepts(''));
+    check('FR-003 <script> is rejected', !$accepts('<script>'));
+    check('FR-003 an unknown language is rejected', !$accepts('de'));
+    check('FR-003 without Polylang, the pattern still rejects <script>', !preg_match('/' . $lang['pattern'] . '/', '<script>'));
+
+    // FR-007: the redirect never leaves the configured origin.
+    $cases = [
+        ['https://polo.blue', 'blog/my-post', 'https://polo.blue/blog/my-post'],
+        ['https://polo.blue/', '', 'https://polo.blue/'],
+        ['https://polo.blue/app/', 'pl/wpis', 'https://polo.blue/app/pl/wpis'],
+        ['https://polo.blue:8443', 'x', 'https://polo.blue:8443/x'],
+        ['https://user:pass@polo.blue/?q=1#f', 'x', 'https://polo.blue/x'],
+        ['https://polo.blue', '/evil.example', 'https://polo.blue/evil.example'],
+        ['https://polo.blue', 'a//evil.example', 'https://polo.blue/'],
+        ['https://polo.blue/app', '../admin', 'https://polo.blue/app/'],
+        ['https://polo.blue', 'a/%2e%2e/b', 'https://polo.blue/'],
+        ['https://polo.blue', 'a/%2F%2Fevil.example', 'https://polo.blue/'],
+        ['https://polo.blue', '\\evil.example', 'https://polo.blue/'],
+        ['https://polo.blue', "a\r\nLocation: https://evil.example", 'https://polo.blue/'],
+        ['https://polo.blue', 'pl/%c5%82odz', 'https://polo.blue/pl/%c5%82odz'],
+        ['polo.blue', 'x', null],
+        ['//evil.example', 'x', null],
+        ['javascript:alert(1)', 'x', null],
+        ['', 'x', null],
+    ];
+    foreach ($cases as [$client, $path, $expected]) {
+        $got = HeadlessMode::buildRedirectUrl($client, $path);
+        check(sprintf('FR-007 %s + %s -> %s', $client, json_encode($path), $expected ?? 'null'), $got === $expected);
+    }
+
+    // FR-006: the option is the fallback; the constant (JSON or a file path) wins.
+    $key = ['type' => 'service_account', 'client_email' => 'reader@example.iam', 'private_key' => "-----BEGIN-----\nabc\n-----END-----\n"];
+    $GLOBALS['options'] = ['spoko_rest_ga4_credentials' => json_encode(['client_email' => 'option@example.iam'] + $key)];
+    check('FR-006 without the constant the saved option is used', GA4Client::credentialsSource()['source'] === 'option'
+        && str_contains(GA4Client::credentialsSource()['json'], 'option@example.iam'));
+    $file = tempnam(sys_get_temp_dir(), 'ga4');
+    file_put_contents($file, json_encode($key));
+    define('SPOKO_REST_GA4_CREDENTIALS', $file);
+    $source = GA4Client::credentialsSource();
+    check('FR-006 a file path in the constant is read', $source['source'] === 'file'
+        && json_decode($source['json'], true)['client_email'] === 'reader@example.iam');
+    $read = new \ReflectionMethod(GA4Client::class, 'getCredentials');
+    $credentials = $read->invoke(new GA4Client($logger));
+    check('FR-006 the client uses the key from the constant, not the option',
+        ($credentials['client_email'] ?? '') === 'reader@example.iam' && str_contains($credentials['private_key'], "\nabc\n"));
+    unlink($file);
+    check('FR-006 a missing file gives no credentials (no silent fallback)',
+        GA4Client::credentialsSource() === ['source' => 'file', 'json' => '']);
+
+    echo "\n$pass passed, $fail failed\n";
+    exit($fail ? 1 : 0);
+}
