@@ -1,6 +1,6 @@
 === Spoko Headless REST API ===
-Contributors: spoko
-Tags: rest-api, headless, cms, api, polylang, multilingual, astro, nextjs
+Contributors: spokospace
+Tags: headless, rest-api, headless-cms, astro, polylang
 Requires at least: 5.0
 Tested up to: 6.9
 Requires PHP: 8.3
@@ -8,143 +8,124 @@ Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Enhances WordPress REST API with additional fields, optimizations, and relative URL support. Perfect for headless WordPress setups.
+Extra REST API fields and routes for headless WordPress: menus, related posts, table of contents, relative links and Polylang translations.
 
 == Description ==
 
-Plugin enhances WordPress REST API with additional fields, optimizations, and relative URL support. Designed specifically for headless WordPress setups (Headless CMS) where WordPress serves as a backend API, while the frontend is built with modern frameworks like Astro, Next.js, Nuxt, or any other JavaScript framework.
+Spoko Headless REST API is for sites where WordPress is only the place to write, and readers get a frontend built with Astro, Next.js, Nuxt, SvelteKit or any other framework that fetches content over the REST API.
 
-= Why use this plugin? =
+The core REST API returns IDs where a frontend needs names, absolute URLs where it needs paths, and no menus at all. This plugin adds what a headless frontend would otherwise fetch with extra requests or rebuild itself: author and term data, every image size, relative links, reading time, translations, menus, related posts and a table of contents. It powers the Astro blog [polo.blue](https://polo.blue), where WordPress runs on a separate host with no public theme.
 
-* Perfect for headless WordPress architectures
-* Optimized for modern frontend frameworks (especially Astro)
-* Simplified URL management across environments
-* Enhanced data structure for better frontend integration
-* Built-in support for multilingual sites (Polylang)
+Every feature can be turned off on its own screen in wp-admin (**Headless REST API**).
 
-= Key Features =
+= Extra fields on core endpoints =
 
-**Enhanced Post Data**
+On `/wp/v2/posts`, `/wp/v2/pages` and every other public post type:
 
-* `author_data` - Extended author information including:
-  * ID, name, nicename
-  * Relative URL to author page
-  * Avatar URL
-  * Author description
-* `featured_image_urls` - All registered image sizes with URLs
-* `relative_link` - Post URL relative to site root
-* `read_time` - Estimated reading time (e.g., "5 min read")
-* `categories_data` - Enhanced category information:
-  * ID, name, slug
-  * Description and post count
-  * Parent category ID
-  * Relative URL to category archive
-* `tags_data` - Enhanced tag information:
-  * ID, name, slug
-  * Description and post count
-  * Relative URL to tag archive
+* `author_data`: ID, name, slug, avatar URL, description and the relative link to the author archive.
+* `featured_image_urls`: the featured image in every registered size.
+* `relative_link`: the permalink without the host, for example `/blog/post-title/`. The core `link` field becomes relative too.
+* `read_time`: estimated reading time, for example `5 min read`.
+* `categories_data` and `tags_data` (posts): ID, name, slug, description, post count, parent and relative link of each term.
+* `translations_data` (with Polylang): the published translations, keyed by language, with ID, title, slug, relative link and excerpt.
+* `formatted_headline` (posts and pages): an optional headline with a few inline HTML tags (`strong`, `em`, `br`, `span`, `mark` and some more), edited in a box on the edit screen.
 
-**URL Management**
+On `/wp/v2/categories` and `/wp/v2/tags`:
 
-All URLs in the API response are converted to relative paths:
+* `term_order`, and `orderby=term_order` on the collection, for a custom order of terms.
+* `total_count` (categories): published posts in the category and all its subcategories.
+* `formatted_headline`: the same optional headline, edited on the term screen.
+* `translations_data` and `featured_image_urls` (with Polylang): the term's translations, and an image picked on the category screen in every size.
 
-* Post permalinks
-* Author page URLs
-* Category archive URLs
-* Tag archive URLs
-* Featured image URLs
-* Translation URLs (when Polylang is active)
+Pages also get an excerpt field in the editor. Term links in responses can be made relative as well (on by default), so the same content works on development, staging and production hosts.
 
-This ensures consistent URL format across different environments (development, staging, production).
+= Routes in the spoko/v1 namespace =
 
-**Taxonomy Ordering**
+* `GET /wp-json/spoko/v1/navbar/{lang}`: the menu picked for that language (`pl` or `en`) in the settings, as a tree of items with `child_items` and a `relative_url` each.
+* `GET /wp-json/spoko/v1/menus` and `GET /wp-json/spoko/v1/menus/{slug}`: menus by slug. The list shows guests only the menus mapped as navbars; users who can edit theme options see all.
+* `GET /wp-json/spoko/v1/posts/{id}/related`: posts that share a tag with the post, or a category when it has no tags, in the same language (currently needs Polylang), with `limit` and `orderby`.
+* `GET /wp-json/spoko/v1/posts/{id}/toc` and `GET /wp-json/spoko/v1/pages/{id}/toc`: a table of contents built from the headings (title, level, anchor and nested children), with the same anchors added to the rendered content.
+* `GET /wp-json/spoko/v1/posts/popular`: the most viewed posts from Google Analytics 4 (optional, off by default), with `limit`, `period` (`7d`, `14d`, `30d`, `90d`) and `lang`.
 
-* Custom term ordering via `term_order` parameter
-* Works for both categories and tags
-* Default ascending order for categories
-* Example: `/wp-json/wp/v2/categories?orderby=term_order`
+= Optional integrations =
 
-**Polylang Integration**
+* **Polylang**: `translations_data` on posts, pages and terms, `available_languages` on posts, categories and tags, language filtering of REST queries, related posts in the post's language, and category images copied to the category's translations. Without Polylang these parts stay off.
+* **Google Analytics 4**: the popular posts route, with a service account that has read access to the property. See "External services" below.
+* **Headless Mode**: sends visitors of the WordPress host to your frontend with a 301 redirect that keeps the path. wp-admin, the REST API, WP-CLI and cron keep working, and users who can edit posts still reach the admin.
+* **Comments over REST**: comments from guests through the REST API and an email to moderators for each new one. Both are off by default.
 
-When Polylang is active, adds:
+= Stored data =
 
-* `translations_data` - Available translations for:
-  * Posts (with title, excerpt, status)
-  * Categories (with name and slug)
-  * Tags (with name and slug)
-* `available_languages` - List of site languages
-* Automatic language filtering in API requests
+Settings are options whose names start with `spoko_rest_`. The category image is stored in the term meta key `featured_image` and a term's order in `term_order`. These two keys keep their names without a prefix for compatibility with sites that already use them. A formatted headline is stored in the meta key `_formatted_headline` of the post or term. Translation data and popular posts are cached in the object cache group `spoko_rest_api`; the settings screen has a button that clears it.
 
-**Comments Support (Optional)**
+= Example =
 
-Configurable via admin panel:
+Fetch a post with its extra fields and the menu from an Astro, Next.js or Nuxt build:
 
-* Anonymous Comments - Allow posting comments via REST API without authentication
-* Comment Notifications - Automatic email notifications to moderators when new comments are created via REST API
-
-**Headless Mode (Optional)**
-
-Complete headless WordPress functionality:
-
-* Frontend Redirect - Automatically redirects all visitors to your headless frontend application
-* Admin Access - Users with edit_posts capability can still access WordPress admin
-* API Access - REST API, GraphQL, WP-CLI, and CRON continue to work normally
-* Path Preservation - URL paths are preserved during redirect
-* 301 Redirects - Permanent redirects for SEO
-* No External Plugin Needed - Replaces standalone headless mode plugins
-
-= Perfect for Headless WordPress =
-
-This plugin is specifically designed for headless WordPress setups where:
-
-* WordPress acts as a backend CMS/API
-* Frontend is built with modern frameworks (Astro, Next.js, Nuxt, SvelteKit, etc.)
-* You need consistent relative URLs across environments
-* You want enhanced data structure without additional API calls
+`
+const api = 'https://cms.example.com/wp-json';
+const [post] = await fetch(`${api}/wp/v2/posts?slug=hello-world`).then(r => r.json());
+post.relative_link;      // "/hello-world/"
+post.author_data.url;    // "/author/jane/"
+post.featured_image_urls.large;
+const menu = await fetch(`${api}/spoko/v1/navbar/en`).then(r => r.json());
+`
 
 == Installation ==
 
-1. Upload the plugin files to the `/wp-content/plugins/spoko-headless-rest-api` directory, or install the plugin through the WordPress plugins screen directly.
-2. Activate the plugin through the 'Plugins' screen in WordPress
-3. The plugin works automatically - no configuration needed
-4. (Optional) Install Polylang plugin for multilingual support
+1. Install the plugin from Plugins > Add New, or upload the `spoko-headless-rest-api` folder to `/wp-content/plugins/`.
+2. Activate it. The extra fields appear in REST responses at once.
+3. Open **Headless REST API** in wp-admin to turn features on or off, pick the navbar menus, and set up Headless Mode or Google Analytics 4 if you need them.
+4. Optional: install Polylang for translations and a menu per language.
 
 == Frequently Asked Questions ==
 
-= Do I need to configure anything after activation? =
+= Do I need to configure anything? =
 
-No, the plugin works automatically after activation. All REST API endpoints are enhanced immediately.
+No. The fields and routes work after activation with their defaults. Headless Mode, GA4 popular posts and comments over REST stay off until you turn them on.
 
-= Does this work with Polylang? =
+= Does it work without Polylang? =
 
-Yes! The plugin automatically detects Polylang and adds translation data to posts, categories, and tags.
+Yes, mostly. Without Polylang there is no `translations_data` or `available_languages`, and the related posts route answers with an error, since it looks for posts in the same language. Everything else works the same.
 
-= Will this work with other page builders? =
+= How do I sort categories in my own order? =
 
-Yes, the plugin enhances the core WordPress REST API, so it works with any setup including page builders like Elementor, Gutenberg, etc.
+Request `/wp-json/wp/v2/categories?orderby=term_order`. The order comes from the `term_order` value, which a term-ordering plugin or your own code sets.
 
-= Can I use this with non-headless WordPress? =
+= Does it change what my theme shows? =
 
-Yes, but it's specifically designed for headless setups. Traditional WordPress sites can use it too, but the benefits are optimized for headless architectures.
+No. It adds data to REST responses and does not change the theme's pages. With Headless Mode on, visitors of the WordPress host are redirected to your frontend.
 
-= What endpoints does this plugin enhance? =
+= Does it slow the site down? =
 
-* `/wp-json/wp/v2/posts`
-* `/wp-json/wp/v2/pages`
-* `/wp-json/wp/v2/categories`
-* `/wp-json/wp/v2/tags`
-* Custom post types (automatically)
+The extra fields are computed only for REST requests. Translation data and popular posts are kept in the object cache, so a persistent cache such as Redis helps. Related posts and the table of contents are computed on each request: on a busy site, cache the REST responses at your CDN or in your static build.
 
-= Does this plugin slow down my site? =
+= Can AI agents edit content through this plugin? =
 
-No, the plugin is optimized for performance and only adds minimal processing to API requests. It doesn't affect frontend performance at all.
+No. Version 1.2.0 had MCP abilities for that; they moved to the separate plugin [Spoko Content Editor for MCP](https://wordpress.org/plugins/spoko-content-mcp/), which edits drafts block by block and asks a person before publishing.
+
+= Where do I report a bug or ask for help? =
+
+On the plugin's support forum on WordPress.org, or in the [GitHub repository](https://github.com/spokospace/wordpress-headless-rest-api/issues). The plugin is developed by [spoko.space](https://spoko.space/wordpress-headless-rest-api/).
 
 == Screenshots ==
 
-1. Enhanced post data with author information and relative URLs
-2. Category data with custom ordering support
-3. Multilingual support with Polylang integration
-4. All image sizes available in REST API response
+1. The Headless REST API settings screen: every feature with its own switch, from related posts and the table of contents to relative URLs and post counters.
+2. Navigation Menus and Headless Mode on the settings screen: the menu served for each language at `/spoko/v1/navbar/{lang}`, and the frontend URL visitors are redirected to.
+3. A post from `/wp/v2/posts` with fields the plugin adds: `author_data`, `featured_image_urls` in every size, `relative_link`, `read_time` and `translations_data`. The core `link` is relative too.
+4. The navbar menu from `/spoko/v1/navbar/en`: menu items with a `relative_url` each and their `child_items`, ready for a frontend's navigation.
+5. The table of contents from `/spoko/v1/posts/{id}/toc`: each heading with its level and the anchor added to the rendered content.
+
+== External services ==
+
+The plugin connects to an external service only when you turn on **GA4 Popular Posts** on its settings screen and enter a Google Analytics 4 property ID and service account credentials. With the feature off, nothing is sent.
+
+It uses Google Analytics 4, a service by Google LLC, to rank posts by page views for `GET /wp-json/spoko/v1/posts/popular`. A request to that route is answered from the object cache; only when the cache is empty (the first request, or after the cache time you set, 6 hours by default) does the site contact Google:
+
+* `https://oauth2.googleapis.com/token`: the site sends a JSON Web Token signed with the service account's private key (the account's email address, the read-only Analytics scope and a time stamp) and gets an access token back, which it keeps in the object cache for up to 55 minutes. The private key itself is not sent.
+* `https://analyticsdata.googleapis.com/v1beta/properties/{property-id}:runReport`: the site sends the access token, the GA4 property ID and a report request (page paths with their page views for the chosen period, at most 100 rows). No data about the visitor who made the request is sent.
+
+Google's [Terms of Service](https://policies.google.com/terms), [Google Analytics Terms of Service](https://marketingplatform.google.com/about/analytics/terms/us/) and [Privacy Policy](https://policies.google.com/privacy).
 
 == Changelog ==
 
@@ -158,6 +139,8 @@ No, the plugin is optimized for performance and only adds minimal processing to 
 * Security: GA4 Service Account credentials can come from the `SPOKO_REST_GA4_CREDENTIALS` constant in wp-config.php (the JSON itself, or the path to a JSON file outside the web root); the key saved on the settings page is used only when the constant is not defined
 * Security: Headless Mode rebuilds the redirect on the configured frontend origin and base path, keeps the request path, sends visitors to the frontend's base URL when the path contains dot segments, backslashes, control or encoded slash/dot characters, and redirects through `wp_redirect()`. A frontend URL that is not an absolute http(s) URL now shows the Headless Mode notice instead of redirecting
 * Fixed: `author_data.url` is the relative author archive link, as documented (it returned the profile website with its host stripped)
+* Docs: readme rewritten for the WordPress.org directory: contributor `spokospace`, five tags, an "External services" section for Google Analytics 4, screenshots, and the support link (GitHub `spokospace`); the usage examples, support and credits moved into the description and FAQ
+* Docs: the plugin's page is https://spoko.space/wordpress-headless-rest-api/ (Plugin URI)
 
 = 1.2.0 =
 * Added: MCP Abilities feature &mdash; nineteen Abilities API endpoints (read/list, posts/pages/terms CRUD with Rank Math SEO + featured images, Polylang translation pairing, post translation with media duplication, attachment rewire, and internal-linking helpers list/suggest/apply) for headless content workflows
@@ -184,7 +167,6 @@ No, the plugin is optimized for performance and only adds minimal processing to 
 * Improved: Plugin architecture and code organization
 
 = 1.0.6 =
-* Current stable version
 * Enhanced post data with author, categories, tags
 * Relative URL support
 * Polylang integration
@@ -195,54 +177,14 @@ No, the plugin is optimized for performance and only adds minimal processing to 
 
 == Upgrade Notice ==
 
+= 2.0.0 =
+New name and folder: deactivate SPOKO Enhanced WP REST API first. The MCP abilities moved to Spoko Content Editor for MCP. Security fixes: guests no longer see draft translations or every menu, and the GA4 lang and Headless Mode redirect are checked. REST fields and routes are unchanged.
+
+= 1.2.0 =
+Adds MCP abilities for AI agents (WordPress 6.9 or newer). The rest of the plugin is unchanged.
+
 = 1.0.8 =
-Major new feature: Headless Mode - Replaces standalone headless mode plugins. Redirect visitors to your headless frontend while keeping WordPress admin and API accessible.
+New: Headless Mode redirects visitors to your headless frontend while wp-admin and the REST API stay reachable.
 
 = 1.0.7 =
-Important bug fix for REST route registration. New features: read time calculation and optional anonymous comments support with email notifications.
-
-= 1.0.6 =
-Current stable version with full feature set for headless WordPress setups.
-
-== Usage Examples ==
-
-**Basic Post Request**
-
-`
-fetch('/wp-json/wp/v2/posts')
-  .then(res => res.json())
-  .then(posts => {
-    const post = posts[0];
-    console.log(post.relative_link);        // "/blog/post-title"
-    console.log(post.author_data.url);      // "/author/john-doe"
-  });
-`
-
-**Categories with Custom Order**
-
-`
-fetch('/wp-json/wp/v2/categories?orderby=term_order')
-  .then(res => res.json())
-  .then(categories => {
-    // Returns categories in custom order
-  });
-`
-
-**Multilingual Support (Polylang)**
-
-`
-fetch('/wp-json/wp/v2/posts/123')
-  .then(res => res.json())
-  .then(post => {
-    console.log(post.translations_data); // All translations
-    console.log(post.available_languages); // ["en", "pl"]
-  });
-`
-
-== Support ==
-
-For support, please visit: [https://github.com/spoko-space](https://github.com/spoko-space)
-
-== Credits ==
-
-Developed by [spoko.space](https://spoko.space)
+Fixes the registration of the related posts route. New: reading time and optional comments over REST with email notifications.

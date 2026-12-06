@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WordPress.org banner</title>
+<!-- 772x250 CSS px; render.py renders it at scale 1 (banner-772x250) and 2 (banner-1544x500).
+     WordPress.org lays the plugin name over the bottom-left of the banner, so the text stays top-left.
+     Same layout and colours as Spoko Content Editor for MCP; the scene on the right is a REST response. -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 772px; height: 250px; overflow: hidden; }
+  body { font-family: Inter, system-ui, sans-serif; background: rgb(3 6 32); color: rgb(247 248 248); position: relative; }
+  .glow { position: absolute; inset: 0; background: radial-gradient(circle at 78% 40%, #1b3a7a 0%, rgb(3 6 32 / 0%) 55%); }
+  .json { position: absolute; right: 34px; top: 14px; width: 300px; padding: 16px 18px; border-radius: 12px;
+          background: rgb(20 28 63 / 85%); border: 1px solid rgb(125 211 252 / 18%); box-shadow: 0 14px 30px rgb(0 0 0 / 45%);
+          font: 11.5px/1.65 "Cascadia Mono", Consolas, monospace; color: #c9d3ea; transform: rotate(-3deg); }
+  .json .k { color: #7dd3fc; } .json .s { color: #b8e986; } .json .n { color: #f5b36b; }
+  .json .dim { opacity: .45; }
+  .route { position: absolute; right: 22px; bottom: 16px; padding: 7px 12px; border-radius: 8px;
+           background: linear-gradient(90deg, #38b6f5, #0d87cd); box-shadow: 0 6px 16px rgb(13 135 205 / 55%);
+           font: 600 12px/1 "Cascadia Mono", Consolas, monospace; color: #fff; transform: rotate(-3deg); }
+  .fade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(3 6 32) 0%, rgb(3 6 32 / 85%) 34%, rgb(3 6 32 / 0%) 58%); }
+  .intro { position: absolute; left: 36px; top: 30px; }
+  .eyebrow { font-weight: 700; letter-spacing: .3em; font-size: 10px; color: rgb(229 236 246 / 70%); }
+  h1 { font-size: 35px; line-height: 1; font-weight: 900; letter-spacing: -.04em; margin-top: 12px; white-space: nowrap; }
+  h1 span { background: linear-gradient(90deg, #7dd3fc, #0d87cd); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  p { margin-top: 12px; font-size: 14px; line-height: 1.45; color: rgb(229 236 246 / 75%); }
+  p b { color: rgb(247 248 248); font-weight: 700; }
+</style>
+</head>
+<body>
+  <div class="glow"></div>
+  <div class="json">{<br>
+    &nbsp;&nbsp;<span class="k">"relative_link"</span>: <span class="s">"/pq25-platform/"</span>,<br>
+    &nbsp;&nbsp;<span class="k">"read_time"</span>: <span class="s">"9 min read"</span>,<br>
+    &nbsp;&nbsp;<span class="k">"author_data"</span>: { <span class="k">"name"</span>: <span class="s">"Jane"</span> },<br>
+    &nbsp;&nbsp;<span class="k">"translations_data"</span>: {<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;<span class="k">"pl"</span>: { <span class="k">"id"</span>: <span class="n">29675</span> }<br>
+    &nbsp;&nbsp;},<br>
+    &nbsp;&nbsp;<span class="k dim">"featured_image_urls"</span><span class="dim">: { … }</span><br>
+    &nbsp;&nbsp;<span class="k dim">"categories_data"</span><span class="dim">: [ … ]</span><br>
+    }</div>
+  <div class="route">GET /spoko/v1/navbar/en</div>
+  <div class="fade"></div>
+  <section class="intro">
+    <div class="eyebrow">WORDPRESS PLUGIN</div>
+    <h1>Headless <span>REST API</span></h1>
+    <p>Menus, related posts, a table of contents<br>and translations for <b>Astro, Next.js, Nuxt</b>.</p>
+  </section>
+</body>
+</html>

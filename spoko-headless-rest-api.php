@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Spoko Headless REST API
- * Plugin URI: https://github.com/spokospace/wordpress-headless-rest-api
+ * Plugin URI: https://spoko.space/wordpress-headless-rest-api/
  * Description: Extends WordPress REST API with additional fields, optimizations and GA4 Popular Posts integration for headless WordPress
  * Version: 1.2.0
  * Author: spoko.space

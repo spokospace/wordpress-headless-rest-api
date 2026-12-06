@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WordPress.org icon</title>
+<!-- 128x128 CSS px; rendered at scale 1 (icon-128x128) and 2 (icon-256x256).
+     JSON braces around grey data bars with one blue row, on the spoko.space navy
+     (the same background as Spoko Content Editor for MCP). -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 128px; height: 128px; overflow: hidden; }
+  body { background: radial-gradient(circle at 70% 30%, #1b3a7a 0%, rgb(3 6 32) 75%); position: relative;
+         font-family: "Cascadia Mono", Consolas, monospace; }
+  .brace { position: absolute; top: 24px; font-size: 70px; line-height: 1; font-weight: 700; color: #f3f5f8;
+           text-shadow: 0 6px 14px rgb(0 0 0 / 45%); }
+  .l { left: 12px; }
+  .r { right: 12px; }
+  .rows { position: absolute; left: 45px; top: 34px; width: 38px; display: flex; flex-direction: column; gap: 9px; }
+  .rows i { display: block; height: 8px; border-radius: 4px; background: #a8b0bd; }
+  .rows i.w70 { width: 70%; }
+  .rows i.w85 { width: 85%; }
+  .rows i.hot { height: 12px; width: 120%; margin-left: -4px; background: linear-gradient(90deg, #38b6f5, #0d87cd);
+                box-shadow: 0 5px 12px rgb(13 135 205 / 60%); }
+</style>
+</head>
+<body>
+  <span class="brace l">{</span>
+  <div class="rows"><i class="w85"></i><i class="hot"></i><i class="w70"></i><i></i></div>
+  <span class="brace r">}</span>
+</body>
+</html>
