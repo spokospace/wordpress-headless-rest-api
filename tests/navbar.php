@@ -163,6 +163,9 @@ namespace Spoko\EnhancedRestAPI\Tests\WithoutPolylang {
     check('no Polylang: another language is 404 language_not_found',
         navbar('fr') === '404 language_not_found: Language "fr" is not configured on this site');
     check('no Polylang: pl is unknown on a German site without a menu for it', str_starts_with(navbar('pl'), '404 language_not_found'));
+    saveNavbar(['de' => 3, 'en' => 2]);
+    check('save: a language without a row (no 1.x option, not the site language) is ignored',
+        $GLOBALS['options']['spoko_rest_menus_navbar'] === ['de' => 3]);
 
     // Saving from the settings screen: 0 drops a row, the 1.x options go.
     $GLOBALS['options'] = ['spoko_rest_menus_navbar_pl' => 'menu-pl', 'spoko_rest_menus_navbar_en' => 'menu-en'];
@@ -202,6 +205,8 @@ namespace Spoko\EnhancedRestAPI\Tests\WithPolylang {
     check('Polylang: navbar/xx is 404 language_not_found', navbar('xx') === '404 language_not_found: Language "xx" is not configured on this site');
     check('Polylang: a language Polylang does not have is 404, even with a 1.x option', str_starts_with(navbar('en'), '404 language_not_found'));
     check('Polylang: the site locale does not matter', MenusEndpoint::languages() === ['pl', 'de', 'fr']);
+    $GLOBALS['options']['spoko_rest_menus_navbar']['it'] = 4;
+    check('Polylang: guests do not see the menu of a language Polylang no longer has', guestMenus() === ['menu-pl', 'menu-de']);
 
     // Saving drops a language no longer registered.
     saveNavbar(['pl' => 1, 'de' => 3, 'fr' => 4, 'en' => 2]);

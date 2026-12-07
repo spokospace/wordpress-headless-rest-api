@@ -470,12 +470,12 @@ class AdminInterface
                 function_exists('pll_languages_list')
                     ? __('Polylang languages with a menu.', 'spoko-headless-rest-api')
                     : __('Languages with a menu.', 'spoko-headless-rest-api'),
-                $mapped === $total ? 'ok' : 'warn',
+                $total > 0 && $mapped === $total ? 'ok' : 'warn',
             ];
         }
 
-        // The key's presence is enough here: the constant or the saved option, without reading a key file.
-        $hasKey = defined(GA4Client::CREDENTIALS_CONSTANT) || get_option('spoko_rest_ga4_credentials', '') !== '';
+        // The key as GA4Client reads it: a constant naming a missing file has none.
+        $hasKey = GA4Client::credentialsSource()['json'] !== '';
         $propertyId = (string) get_option('spoko_rest_ga4_property_id', '');
         if (get_option('spoko_rest_ga4_popular_enabled', '0') !== '1') {
             $tiles[] = [__('Popular posts', 'spoko-headless-rest-api'), __('Off', 'spoko-headless-rest-api'),
@@ -521,7 +521,10 @@ class AdminInterface
     {
         $languages = MenusEndpoint::languages();
 
-        return [count(array_intersect($languages, array_keys(MenusEndpoint::configuredMenus()))), count($languages)];
+        // A 1.x menu slug that names no menu does not count: its row shows no menu.
+        $mapped = array_filter($languages, static fn(string $lang) => MenusEndpoint::configuredMenuId($lang) > 0);
+
+        return [count($mapped), count($languages)];
     }
 
     /**

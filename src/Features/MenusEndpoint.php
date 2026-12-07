@@ -37,6 +37,9 @@ class MenusEndpoint
         'en' => 'spoko_rest_menus_navbar_en',
     ];
 
+    /** Languages whose 1.x option sanitizeNavbarMenus() deleted in this request. */
+    private static array $deletedLegacy = [];
+
     public function registerRestRoutes(): void
     {
         if (!get_option(self::OPTION_ENABLED, true)) {
@@ -128,8 +131,8 @@ class MenusEndpoint
 
         // Guests see only what the frontend needs: the menus mapped to the navbar in the settings.
         if (!current_user_can('edit_theme_options')) {
-            // Term IDs from the map, slugs from the 1.x options.
-            $mapped = self::configuredMenus();
+            // Term IDs from the map, slugs from the 1.x options; only for languages the site still has.
+            $mapped = array_intersect_key(self::configuredMenus(), array_flip(self::languages()));
             $menus = array_values(array_filter($menus, fn($menu) => in_array((int) $menu->term_id, $mapped, true)
                 || in_array($menu->slug, $mapped, true)));
         }
@@ -369,8 +372,8 @@ class MenusEndpoint
      * choice, so the 1.x options are deleted.
      *
      * WordPress runs this twice on the first save (update_option() falls through to add_option()). By
-     * the second run the 1.x options are gone, and without Polylang languages() no longer lists pl and
-     * en, so their slugs are allowed here as well.
+     * the second run the 1.x options are gone, and without Polylang languages() no longer lists their
+     * languages, so the languages whose 1.x option this request deleted stay allowed.
      *
      * @param mixed $value
      * @return array<string, int>
@@ -379,11 +382,14 @@ class MenusEndpoint
     {
         $languages = self::languages();
         if (!function_exists('pll_languages_list')) {
-            $languages = [...$languages, ...array_keys(self::LEGACY_OPTIONS)];
+            $languages = [...$languages, ...self::$deletedLegacy];
         }
         $map = array_intersect_key(self::menuIds($value), array_flip($languages));
 
-        foreach (self::LEGACY_OPTIONS as $option) {
+        foreach (self::LEGACY_OPTIONS as $lang => $option) {
+            if (get_option($option, '') !== '') {
+                self::$deletedLegacy[] = $lang;
+            }
             delete_option($option);
         }
 
