@@ -284,8 +284,8 @@ To use the GA4 Popular Posts feature, you need to configure Google Analytics 4 a
 6. Click "Add"
 
 ### 4. Configure Plugin
-1. Go to WordPress Admin → Headless REST API
-2. Find "GA4 Popular Posts" section
+1. Go to Settings → Headless REST API in WordPress admin
+2. Open the "Popular posts" tab
 3. Enable the feature
 4. Enter your GA4 Property ID (numeric, e.g., `123456789`)
 5. Paste the entire JSON credentials content

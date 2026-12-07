@@ -35,7 +35,7 @@ final class Plugin extends Singleton
     public const VERSION = '1.2.0';
 
     /** Bump when an upgrade step is added to upgrade(). */
-    private const SCHEMA_VERSION = 1;
+    private const SCHEMA_VERSION = 2;
     private const SCHEMA_OPTION = 'spoko_rest_schema_version';
 
     private ErrorLogger $logger;
@@ -71,6 +71,11 @@ final class Plugin extends Singleton
         if ($from < 1) {
             // The MCP abilities moved to Spoko Content Editor for MCP; their switch is gone.
             delete_option('spoko_rest_mcp_abilities_enabled');
+        }
+
+        if ($from < 2) {
+            // The navbar menus moved from one option per language (pl, en) to a single map.
+            MenusEndpoint::migrateLegacyOptions();
         }
 
         update_option(self::SCHEMA_OPTION, self::SCHEMA_VERSION, true);

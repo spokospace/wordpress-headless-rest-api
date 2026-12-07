@@ -176,24 +176,36 @@ class HeadlessMode
         // styles, so its stylesheet is registered and printed here directly.
         wp_register_style('spoko-headless-notice', Plugin::assetUrl('css/headless-notice.css'), [], Plugin::VERSION);
 
+        // The site's language, e.g. pl-PL, and its direction.
         echo '<!DOCTYPE html>
-<html lang="en">
+<html lang="' . esc_attr(get_bloginfo('language')) . '"' . (is_rtl() ? ' dir="rtl"' : '') . '>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>' . esc_html($site_name) . ' - Headless Mode</title>
+    <title>' . esc_html(sprintf(
+            /* translators: %s: site name */
+            __('%s - Headless Mode', 'spoko-headless-rest-api'),
+            $site_name
+        )) . '</title>
 ';
         wp_print_styles('spoko-headless-notice');
         echo '</head>
 <body>
     <div class="container">
         <h1>' . esc_html($site_name) . '</h1>
-        <p>This site is running in <strong>Headless Mode</strong>.</p>
-        <p>The WordPress backend is being used as a content API, and the frontend is served separately.</p>
+        <p>' . wp_kses(
+            sprintf(
+                /* translators: %s: "Headless Mode", in bold */
+                __('This site is running in %s.', 'spoko-headless-rest-api'),
+                '<strong>' . esc_html__('Headless Mode', 'spoko-headless-rest-api') . '</strong>'
+            ),
+            ['strong' => []]
+        ) . '</p>
+        <p>' . esc_html__('The WordPress backend is being used as a content API, and the frontend is served separately.', 'spoko-headless-rest-api') . '</p>
         <div class="info">
-            <p><strong>For administrators:</strong></p>
-            <p>Configure the headless frontend URL in:<br>
-            <span class="code">WordPress Admin → Headless REST API → Features Management</span></p>
+            <p><strong>' . esc_html__('For administrators:', 'spoko-headless-rest-api') . '</strong></p>
+            <p>' . esc_html__('Configure the headless frontend URL in:', 'spoko-headless-rest-api') . '<br>
+            <span class="code">' . esc_html__('Settings → Headless REST API → Headless mode', 'spoko-headless-rest-api') . '</span></p>
         </div>
     </div>
 </body>

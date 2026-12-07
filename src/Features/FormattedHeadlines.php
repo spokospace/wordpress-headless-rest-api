@@ -147,7 +147,7 @@ class FormattedHeadlines
     {
         add_meta_box(
             'spoko-formatted-headline',
-            'Formatted Headline (Hero Section)',
+            __('Formatted Headline (Hero Section)', 'spoko-headless-rest-api'),
             [$this, 'renderHeadlineMetabox'],
             $post->post_type,
             'normal',
@@ -162,7 +162,7 @@ class FormattedHeadlines
         ?>
         <div class="spoko-headline-metabox">
             <p class="description">
-                Available HTML tags: <?php echo esc_html(implode(', ', array_keys(self::ALLOWED_HTML))); ?>
+                <?php esc_html_e('Available HTML tags:', 'spoko-headless-rest-api'); ?> <?php echo esc_html(implode(', ', array_keys(self::ALLOWED_HTML))); ?>
             </p>
             <textarea
                 name="formatted_headline"
@@ -172,12 +172,12 @@ class FormattedHeadlines
                 style="width: 100%"
             ><?php echo esc_textarea($value); ?></textarea>
             <p class="description">
-                Example: <code>&lt;b class="emphasis"&gt;Explore the new content&lt;/b&gt;</code>
+                <?php esc_html_e('Example:', 'spoko-headless-rest-api'); ?> <code>&lt;b class="emphasis"&gt;Explore the new content&lt;/b&gt;</code>
             </p>
             <div class="button-container">
-                <button type="button" id="add-bold" class="button">Bold</button>
-                <button type="button" id="add-small" class="button">Small</button>
-                <button type="button" id="insert-title" class="button">Insert Current Title</button>
+                <button type="button" id="add-bold" class="button"><?php esc_html_e('Bold', 'spoko-headless-rest-api'); ?></button>
+                <button type="button" id="add-small" class="button"><?php esc_html_e('Small', 'spoko-headless-rest-api'); ?></button>
+                <button type="button" id="insert-title" class="button"><?php esc_html_e('Insert Current Title', 'spoko-headless-rest-api'); ?></button>
             </div>
             <h1 id="formatted_headline_preview" class="formatted_headline_preview">
                 <?php echo wp_kses($value, self::ALLOWED_HTML); ?>
@@ -228,7 +228,7 @@ class FormattedHeadlines
     {
         ?>
         <div class="form-field">
-            <label for="formatted_headline">Formatted Headline (Hero Section)</label>
+            <label for="formatted_headline"><?php esc_html_e('Formatted Headline (Hero Section)', 'spoko-headless-rest-api'); ?></label>
             <textarea
                 name="formatted_headline"
                 id="formatted_headline"
@@ -237,8 +237,8 @@ class FormattedHeadlines
             ></textarea>
             <?php wp_nonce_field(self::TERM_NONCE, self::TERM_NONCE_FIELD, false); ?>
             <p class="description">
-                Available HTML tags: <?php echo esc_html(implode(', ', array_keys(self::ALLOWED_HTML))); ?><br>
-                Example: <code>&lt;b class="emphasis"&gt;Tech News&lt;/b&gt;</code>
+                <?php esc_html_e('Available HTML tags:', 'spoko-headless-rest-api'); ?> <?php echo esc_html(implode(', ', array_keys(self::ALLOWED_HTML))); ?><br>
+                <?php esc_html_e('Example:', 'spoko-headless-rest-api'); ?> <code>&lt;b class="emphasis"&gt;Tech News&lt;/b&gt;</code>
             </p>
         </div>
         <?php
@@ -250,7 +250,7 @@ class FormattedHeadlines
         ?>
         <tr class="form-field">
             <th scope="row">
-                <label for="formatted_headline">Formatted Headline (Hero Section)</label>
+                <label for="formatted_headline"><?php esc_html_e('Formatted Headline (Hero Section)', 'spoko-headless-rest-api'); ?></label>
             </th>
             <td>
                 <textarea
@@ -261,8 +261,8 @@ class FormattedHeadlines
                 ><?php echo esc_textarea($value); ?></textarea>
                 <?php wp_nonce_field(self::TERM_NONCE, self::TERM_NONCE_FIELD, false); ?>
                 <p class="description">
-                    Available HTML tags: <?php echo esc_html(implode(', ', array_keys(self::ALLOWED_HTML))); ?><br>
-                    Example: <code>&lt;b class="emphasis"&gt;Tech News&lt;/b&gt;</code>
+                    <?php esc_html_e('Available HTML tags:', 'spoko-headless-rest-api'); ?> <?php echo esc_html(implode(', ', array_keys(self::ALLOWED_HTML))); ?><br>
+                    <?php esc_html_e('Example:', 'spoko-headless-rest-api'); ?> <code>&lt;b class="emphasis"&gt;Tech News&lt;/b&gt;</code>
                 </p>
             </td>
         </tr>

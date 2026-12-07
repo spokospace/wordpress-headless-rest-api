@@ -16,7 +16,7 @@ Spoko Headless REST API is for sites where WordPress is only the place to write,
 
 The core REST API returns IDs where a frontend needs names, absolute URLs where it needs paths, and no menus at all. This plugin adds what a headless frontend would otherwise fetch with extra requests or rebuild itself: author and term data, every image size, relative links, reading time, translations, menus, related posts and a table of contents. It powers the Astro blog [polo.blue](https://polo.blue), where WordPress runs on a separate host with no public theme.
 
-Every feature can be turned off on its own screen in wp-admin (**Headless REST API**).
+Every feature can be turned off on its settings screen in wp-admin (**Settings → Headless REST API**).
 
 = Extra fields on core endpoints =
 
@@ -42,7 +42,7 @@ Pages also get an excerpt field in the editor. Term links in responses can be ma
 
 = Routes in the spoko/v1 namespace =
 
-* `GET /wp-json/spoko/v1/navbar/{lang}`: the menu picked for that language (`pl` or `en`) in the settings, as a tree of items with `child_items` and a `relative_url` each.
+* `GET /wp-json/spoko/v1/navbar/{lang}`: the menu picked for that language in the settings, as a tree of items with `child_items` and a `relative_url` each. `{lang}` is a Polylang language slug, such as `en` or `de`; without Polylang, the site language (`de` for `de_DE`). A language the site does not have gets `404`.
 * `GET /wp-json/spoko/v1/menus` and `GET /wp-json/spoko/v1/menus/{slug}`: menus by slug. The list shows guests only the menus mapped as navbars; users who can edit theme options see all.
 * `GET /wp-json/spoko/v1/posts/{id}/related`: posts that share a tag with the post, or a category when none shares a tag, with `limit` and `orderby`. With Polylang, only posts in the post's language.
 * `GET /wp-json/spoko/v1/posts/{id}/toc` and `GET /wp-json/spoko/v1/pages/{id}/toc`: a table of contents built from the headings (title, level, anchor and nested children), with the same anchors added to the rendered content.
@@ -76,7 +76,7 @@ const menu = await fetch(`${api}/spoko/v1/navbar/en`).then(r => r.json());
 
 1. Install the plugin from Plugins > Add New, or upload the `spoko-headless-rest-api` folder to `/wp-content/plugins/`.
 2. Activate it. The extra fields appear in REST responses at once.
-3. Open **Headless REST API** in wp-admin to turn features on or off, pick the navbar menus, and set up Headless Mode or Google Analytics 4 if you need them.
+3. Open **Settings → Headless REST API** in wp-admin (or **Settings** under the plugin on the Plugins screen) to turn features on or off, pick the navbar menus, and set up Headless Mode or Google Analytics 4 if you need them.
 4. Optional: install Polylang for translations and a menu per language.
 
 == Frequently Asked Questions ==
@@ -111,8 +111,8 @@ On the plugin's support forum on WordPress.org, or in the [GitHub repository](ht
 
 == Screenshots ==
 
-1. The Headless REST API settings screen: every feature with its own switch, from related posts and the table of contents to relative URLs and post counters.
-2. Navigation Menus and Headless Mode on the settings screen: the menu served for each language at `/spoko/v1/navbar/{lang}`, and the frontend URL visitors are redirected to.
+1. Settings → Headless REST API, Features tab: the status tiles (Headless Mode, navbar menus, popular posts, cache) and a switch for every REST feature, from related posts and the table of contents to relative URLs, post counters and comments.
+2. The Menus tab: one row per language, each choosing the menu served at `/spoko/v1/navbar/{lang}`.
 3. A post from `/wp/v2/posts` with fields the plugin adds: `author_data`, `featured_image_urls` in every size, `relative_link`, `read_time` and `translations_data`. The core `link` is relative too.
 4. The navbar menu from `/spoko/v1/navbar/en`: menu items with a `relative_url` each and their `child_items`, ready for a frontend's navigation.
 5. The table of contents from `/spoko/v1/posts/{id}/toc`: each heading with its level and the anchor added to the rendered content.
@@ -155,6 +155,10 @@ Google's [Terms of Service](https://policies.google.com/terms), [Google Analytic
 * Fixed: category `featured_image_urls` is in the REST API without Polylang too; only `translations_data` needs Polylang
 * Docs: readme rewritten for the WordPress.org directory: contributor `spokospace`, five tags, an "External services" section for Google Analytics 4, screenshots, and the support link (GitHub `spokospace`); the usage examples, support and credits moved into the description and FAQ
 * Docs: the plugin's page is https://spoko.space/wordpress-headless-rest-api/ (Plugin URI)
+* Changed: `GET /spoko/v1/navbar/{lang}` works for every Polylang language, not only `pl` and `en`. A language the site does not have gets `404 language_not_found` instead of `404 rest_no_route`. Without Polylang the route serves the site language (the locale's language code, e.g. `de` for `de_DE`) and every language that already has a menu
+* Changed: the navbar menus are stored in one option, `spoko_rest_menus_navbar` (language slug => menu ID), with one row per language on the settings screen. On update, `spoko_rest_menus_navbar_pl` and `_en` are copied into it; they are still read for a language the new option lacks, and deleted when the menu settings are saved. `/navbar/pl`, `/navbar/en` and `/menus` answer as before
+* Changed: the settings screen moved to **Settings → Headless REST API** (with a **Settings** link on the Plugins screen) and has tabs (Features, Menus, Headless mode, Popular posts, Headlines, Cache) and status tiles, in the look of Spoko Content Editor for MCP. Settings are saved through the WordPress Settings API, one tab at a time; the option names are unchanged. Every admin string, notice and metabox label is translatable (text domain `spoko-headless-rest-api`)
+* Fixed: the Headless Mode notice page uses the site language in `<html lang>` (it was always `en`), and its text is translatable
 
 = 1.2.0 =
 * Added: MCP Abilities feature &mdash; nineteen Abilities API endpoints (read/list, posts/pages/terms CRUD with Rank Math SEO + featured images, Polylang translation pairing, post translation with media duplication, attachment rewire, and internal-linking helpers list/suggest/apply) for headless content workflows
