@@ -1,7 +1,7 @@
 === Spoko Headless REST API ===
 Contributors: spokospace
 Tags: headless, rest-api, headless-cms, astro, polylang
-Requires at least: 6.3
+Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.1
 Stable tag: 1.2.0
@@ -139,7 +139,7 @@ Google's [Terms of Service](https://policies.google.com/terms), [Google Analytic
 * Security: GA4 Service Account credentials can come from the `SPOKO_REST_GA4_CREDENTIALS` constant in wp-config.php (the JSON itself, or the path to a JSON file outside the web root); the key saved on the settings page is used only when the constant is not defined
 * Security: Headless Mode rebuilds the redirect on the configured frontend origin and base path, keeps the request path, sends visitors to the frontend's base URL when the path contains dot segments, backslashes, control or encoded slash/dot characters, and redirects through `wp_redirect()`. A frontend URL that is not an absolute http(s) URL now shows the Headless Mode notice instead of redirecting
 * Fixed: `author_data.url` is the relative author archive link, as documented (it returned the profile website with its host stripped)
-* Changed: requires PHP 8.1 (was 8.3) and WordPress 6.3 (was 5.0); tested up to 7.1
+* Changed: requires PHP 8.1 (was 8.3) and WordPress 6.9 (was 5.0); tested up to 7.1
 * Changed: deactivating the plugin keeps its settings (it used to reset Related Posts to on). Deleting the plugin removes its `spoko_rest_*` settings, the GA4 key included; category images, term order and formatted headlines stay
 * Changed: saving a post no longer flushes the whole object cache. The plugin's own cache entries (`translations_data`, the popular posts list) are versioned instead: they are rebuilt after a post is saved (status change, trash and restore included), deleted or linked as a translation, after a featured image is set or removed (also without a post save) or an image's alt text or sizes change, and after a term or attachment changes (category counts included). A changed plugin setting, permalink, front page or Polylang setting and the "Clear cache" button make them stale too. The GA4 pageviews themselves stay cached for the configured hours. Changes made straight in the database, past the WordPress API, show after the cache expires (an hour for `translations_data`)
 * Fixed: on a WordPress without the `wp_terms.term_order` column (core has none; term-ordering plugins add it), categories and tags no longer fail with an SQL error. There `orderby=term_order` is rejected with `400 rest_invalid_param`. The column check is stored, redone once a day and after a plugin is activated, deactivated or deleted (on every site of a network for a network-wide change)

@@ -10,7 +10,7 @@
 	<arg value="sp"/>
 
 	<config name="testVersion" value="8.1-"/>
-	<config name="minimum_wp_version" value="6.3"/>
+	<config name="minimum_wp_version" value="6.9"/>
 
 	<rule ref="PHPCompatibilityWP"/>
 
