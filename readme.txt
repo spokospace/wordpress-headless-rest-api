@@ -35,7 +35,8 @@ On `/wp/v2/categories` and `/wp/v2/tags`:
 * `term_order`, and `orderby=term_order` on the collection, for a custom order of terms.
 * `total_count` (categories): published posts in the category and all its subcategories.
 * `formatted_headline`: the same optional headline, edited on the term screen.
-* `translations_data` and `featured_image_urls` (with Polylang): the term's translations, and an image picked on the category screen in every size.
+* `featured_image_urls` (categories): an image picked on the category screen, in every size.
+* `translations_data` (with Polylang): the term's translations.
 
 Pages also get an excerpt field in the editor. Term links in responses can be made relative as well (on by default), so the same content works on development, staging and production hosts.
 
@@ -43,13 +44,13 @@ Pages also get an excerpt field in the editor. Term links in responses can be ma
 
 * `GET /wp-json/spoko/v1/navbar/{lang}`: the menu picked for that language (`pl` or `en`) in the settings, as a tree of items with `child_items` and a `relative_url` each.
 * `GET /wp-json/spoko/v1/menus` and `GET /wp-json/spoko/v1/menus/{slug}`: menus by slug. The list shows guests only the menus mapped as navbars; users who can edit theme options see all.
-* `GET /wp-json/spoko/v1/posts/{id}/related`: posts that share a tag with the post, or a category when it has no tags, in the same language (currently needs Polylang), with `limit` and `orderby`.
+* `GET /wp-json/spoko/v1/posts/{id}/related`: posts that share a tag with the post, or a category when none shares a tag, with `limit` and `orderby`. With Polylang, only posts in the post's language.
 * `GET /wp-json/spoko/v1/posts/{id}/toc` and `GET /wp-json/spoko/v1/pages/{id}/toc`: a table of contents built from the headings (title, level, anchor and nested children), with the same anchors added to the rendered content.
 * `GET /wp-json/spoko/v1/posts/popular`: the most viewed posts from Google Analytics 4 (optional, off by default), with `limit`, `period` (`7d`, `14d`, `30d`, `90d`) and `lang`.
 
 = Optional integrations =
 
-* **Polylang**: `translations_data` on posts, pages and terms, `available_languages` on posts, categories and tags, language filtering of REST queries, related posts in the post's language, and category images copied to the category's translations. Without Polylang these parts stay off.
+* **Polylang**: `translations_data` on posts, pages and terms, `available_languages` on posts, categories and tags, language filtering of REST queries, related posts limited to the post's language, and category images copied to the category's translations. Without Polylang these parts stay off; related posts and category images still work.
 * **Google Analytics 4**: the popular posts route, with a service account that has read access to the property. See "External services" below.
 * **Headless Mode**: sends visitors of the WordPress host to your frontend with a 301 redirect that keeps the path. wp-admin, the REST API, WP-CLI and cron keep working, and users who can edit posts still reach the admin.
 * **Comments over REST**: comments from guests through the REST API and an email to moderators for each new one. Both are off by default.
@@ -86,7 +87,7 @@ No. The fields and routes work after activation with their defaults. Headless Mo
 
 = Does it work without Polylang? =
 
-Yes, mostly. Without Polylang there is no `translations_data` or `available_languages`, and the related posts route answers with an error, since it looks for posts in the same language. Everything else works the same.
+Yes. Without Polylang there is no `translations_data` or `available_languages`, and related posts are picked from all posts, not only those in one language. Everything else works the same.
 
 = How do I sort categories in my own order? =
 
