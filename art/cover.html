@@ -16,9 +16,11 @@
          --accent-a: #7dd3fc; --accent-b: #0d87cd; --card: rgb(20 28 63 / 88%); --card-line: rgb(125 211 252 / 20%);
          --code: #c9d3ea; --key: #7dd3fc; --str: #b8e986; --num: #f5b36b; --rule: rgb(229 236 246 / 20%);
          background: radial-gradient(circle at 74% 50%, var(--glow) 0%, var(--bg) 62%); color: var(--ink); }
-  body.light { --bg: #a9c7e3; --glow: #e3eef8; --ink: #0b1230; --muted: #33405f; --accent-a: #0d87cd; --accent-b: #0a4f86;
-               --card: rgb(255 255 255 / 92%); --card-line: rgb(13 135 205 / 25%); --code: #33405f; --key: #0a6aa6;
-               --str: #2f7d32; --num: #b5590b; --rule: rgb(11 18 48 / 20%); }
+  body.light { --bg: #e4ecf5; --glow: #ffffff; --ink: #0b1230; --muted: #2c3956; --accent-a: #0d87cd; --accent-b: #0a4f86;
+               --card: #ffffff; --card-line: rgb(13 135 205 / 30%); --code: #2c3956; --key: #0a6aa6;
+               --str: #2f7d32; --num: #b5590b; --rule: rgb(11 18 48 / 22%); }
+  body.light .card { box-shadow: 0 24px 50px rgb(11 18 48 / 16%); }
+  body.light .pill { background: linear-gradient(90deg, #0d87cd, #0a5f99); box-shadow: 0 8px 20px rgb(10 79 134 / 30%); }
   .intro { position: absolute; left: 58px; top: 112px; }
   .eyebrow { font-weight: 700; letter-spacing: .32em; font-size: 12px; color: var(--muted); }
   h1 { font-size: 58px; line-height: 1.02; font-weight: 900; letter-spacing: -.045em; margin-top: 18px; }
