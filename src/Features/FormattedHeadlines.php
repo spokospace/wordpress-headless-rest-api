@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+defined('ABSPATH') || exit;
+
+use Spoko\EnhancedRestAPI\Core\Plugin;
 use WP_REST_Response;
 use WP_REST_Request;
 use WP_Term;
@@ -30,6 +33,8 @@ class FormattedHeadlines
     ];
 
     private const META_KEY = '_formatted_headline';
+    private const TERM_NONCE = 'spoko_save_term_headline';
+    private const TERM_NONCE_FIELD = 'spoko_term_headline_nonce';
     private const DEFAULT_OPTION_VALUE = '1';
 
     /**
@@ -64,10 +69,16 @@ class FormattedHeadlines
 
         wp_enqueue_script(
             'spoko-formatted-headlines',
-            plugin_dir_url(__FILE__) . './../js/formatted-headlines.js',
+            Plugin::assetUrl('js/formatted-headlines.js'),
             [],
-            '1.0.0',
+            Plugin::VERSION,
             true
+        );
+        wp_enqueue_style(
+            'spoko-formatted-headlines',
+            Plugin::assetUrl('css/formatted-headlines.css'),
+            [],
+            Plugin::VERSION
         );
     }
 
@@ -169,7 +180,7 @@ class FormattedHeadlines
                 <button type="button" id="insert-title" class="button">Insert Current Title</button>
             </div>
             <h1 id="formatted_headline_preview" class="formatted_headline_preview">
-                <?php echo $value; ?>
+                <?php echo wp_kses($value, self::ALLOWED_HTML); ?>
             </h1>
         </div>
         <?php
@@ -181,7 +192,7 @@ class FormattedHeadlines
             return false;
         }
 
-        if (!wp_verify_nonce($_POST['formatted_headline_nonce'], 'save_formatted_headline')) {
+        if (!wp_verify_nonce(sanitize_key(wp_unslash($_POST['formatted_headline_nonce'])), 'save_formatted_headline')) {
             return false;
         }
 
@@ -189,7 +200,7 @@ class FormattedHeadlines
             return false;
         }
 
-        $postType = $_POST['post_type'] ?? '';
+        $postType = isset($_POST['post_type']) ? sanitize_key(wp_unslash($_POST['post_type'])) : '';
         $capability = in_array($postType, ['page', 'post'], true)
             ? "edit_{$postType}"
             : 'edit_post';
@@ -203,16 +214,14 @@ class FormattedHeadlines
 
     public function saveHeadline(int $postId): void
     {
-        if (!$this->validateSaveRequest($postId)) {
+        // validateSaveRequest() verifies the metabox nonce.
+        if (!$this->validateSaveRequest($postId) || !isset($_POST['formatted_headline'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
             return;
         }
 
-        if (!isset($_POST['formatted_headline'])) {
-            return;
-        }
-
-        $headline = wp_kses($_POST['formatted_headline'], self::ALLOWED_HTML);
-        update_post_meta($postId, self::META_KEY, $headline);
+        // update_post_meta() unslashes, so the filtered value is slashed again.
+        $headline = wp_kses(wp_unslash($_POST['formatted_headline']), self::ALLOWED_HTML); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        update_post_meta($postId, self::META_KEY, wp_slash($headline));
     }
 
     public function addCategoryField(): void
@@ -226,6 +235,7 @@ class FormattedHeadlines
                 rows="2"
                 style="width: 95%"
             ></textarea>
+            <?php wp_nonce_field(self::TERM_NONCE, self::TERM_NONCE_FIELD, false); ?>
             <p class="description">
                 Available HTML tags: <?php echo esc_html(implode(', ', array_keys(self::ALLOWED_HTML))); ?><br>
                 Example: <code>&lt;b class="emphasis"&gt;Tech News&lt;/b&gt;</code>
@@ -249,6 +259,7 @@ class FormattedHeadlines
                     rows="2"
                     style="width: 95%"
                 ><?php echo esc_textarea($value); ?></textarea>
+                <?php wp_nonce_field(self::TERM_NONCE, self::TERM_NONCE_FIELD, false); ?>
                 <p class="description">
                     Available HTML tags: <?php echo esc_html(implode(', ', array_keys(self::ALLOWED_HTML))); ?><br>
                     Example: <code>&lt;b class="emphasis"&gt;Tech News&lt;/b&gt;</code>
@@ -260,16 +271,17 @@ class FormattedHeadlines
 
     public function saveTermHeadline(int $termId): void
     {
-        if (!current_user_can('edit_term', $termId)) {
+        if (
+            !isset($_POST['formatted_headline'], $_POST[self::TERM_NONCE_FIELD])
+            || !wp_verify_nonce(sanitize_key(wp_unslash($_POST[self::TERM_NONCE_FIELD])), self::TERM_NONCE)
+            || !current_user_can('edit_term', $termId)
+        ) {
             return;
         }
 
-        if (!isset($_POST['formatted_headline'])) {
-            return;
-        }
-
-        $headline = wp_kses($_POST['formatted_headline'], self::ALLOWED_HTML);
-        update_term_meta($termId, self::META_KEY, $headline);
+        // update_term_meta() unslashes, so the filtered value is slashed again.
+        $headline = wp_kses(wp_unslash($_POST['formatted_headline']), self::ALLOWED_HTML);
+        update_term_meta($termId, self::META_KEY, wp_slash($headline));
     }
 
     public function getFormattedHeadline(array $post): ?string

@@ -1,0 +1,16 @@
+/* Preview of the formatted headline in the post and page editor metabox. */
+#formatted_headline_preview {
+    font-size: 2.75rem;
+    font-weight: 300;
+    line-height: 1.25;
+}
+
+#formatted_headline_preview small {
+    font-size: 1.5rem;
+    white-space: nowrap;
+}
+
+#formatted_headline_preview b {
+    font-weight: 700;
+    white-space: nowrap;
+}

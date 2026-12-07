@@ -9,8 +9,8 @@ This plugin transforms WordPress into a powerful headless CMS by enhancing the R
 ## Architecture
 
 - **Pattern**: Singleton + Feature Factory
-- **PHP Version**: 8.3+
-- **WordPress**: 5.0+
+- **PHP Version**: 8.1+
+- **WordPress**: 6.3+
 - **Namespace**: `Spoko\EnhancedRestAPI`
 
 ### Directory Structure
@@ -32,7 +32,8 @@ src/
 │   └── ...
 ├── Services/
 │   ├── ErrorLogger.php     # Debug logging
-│   ├── TranslationCache.php # Object/Redis cache wrapper
+│   ├── CacheVersion.php    # Versioned object cache keys (invalidation)
+│   ├── TranslationCache.php # Cached translations_data
 │   └── GA4Client.php       # Google Analytics 4 API client
 └── Helpers/
     └── LinkHelper.php      # URL utilities
@@ -136,7 +137,17 @@ const posts = await fetch(`${WP_API}/wp/v2/posts?_embed`);
 ## Caching
 
 - Uses WordPress Object Cache (Redis when available)
-- Cache group: `spoko_rest_api`
+- Cache group: `spoko_rest_api` (`CacheVersion::GROUP`)
+- Build every key with `CacheVersion::key()`. It carries two stamps: a content stamp, bumped when a
+  post is saved, deleted or linked as a translation, when a term or attachment changes and when the
+  featured image meta (`_thumbnail_id`, image alt text, image sizes) changes (other meta writes, such
+  as the editor lock, do not bump it), and a settings stamp, bumped on a `spoko_rest_*`, permalink,
+  front page or Polylang option change and on "Clear cache". Data that does not depend on posts (the
+  GA4 pageviews) uses `key($name, false)`, which skips the content stamp. Never delete entries one by
+  one and never call `wp_cache_flush()`. A new cached value that depends on another event or meta key
+  needs it in `CacheVersion`
+- The stamps are stored with an explicit week-long TTL, not through `wp_cache_set_last_changed()`:
+  LiteSpeed's object cache (used on blog.polo.blue) gives entries without one a 6-minute lifetime
 - Configurable TTL per feature
 - Manual cache clear via admin panel
 
@@ -146,3 +157,9 @@ const posts = await fetch(`${WP_API}/wp/v2/posts?_embed`);
 - Error handling with try-catch and graceful fallbacks
 - ErrorLogger writes to `debug.log` when `WP_DEBUG` is enabled
 - No external composer dependencies
+- Every PHP file starts with `defined('ABSPATH') || exit;` (after `namespace`); scripts and styles live in
+  `src/js/` and `src/css/` and are enqueued, never printed inline
+- Coding standards: `phpcs.xml.dist` (WordPress-Extra without the pure code-style sniffs, plus
+  PHPCompatibilityWP for PHP 8.1+). Install PHPCS, WPCS 3 and PHPCompatibilityWP outside the repo and run
+  `phpcs` from the plugin root; it must report no errors. Every `phpcs:ignore` carries its reason
+- `uninstall.php` lists every option the plugin stores: add new options there too

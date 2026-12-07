@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Services;
 
+defined('ABSPATH') || exit;
+
 /**
  * Google Analytics 4 Data API Client
  *
@@ -16,8 +18,8 @@ class GA4Client
 {
     private const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
     private const GA4_API_BASE = 'https://analyticsdata.googleapis.com/v1beta/properties/';
-    private const TOKEN_CACHE_KEY = 'spoko_ga4_access_token';
-    private const TOKEN_CACHE_GROUP = 'spoko_rest_api';
+    /** Followed by a hash of the Service Account, so a new key (from any source) gets its own token. */
+    private const TOKEN_CACHE_KEY = 'spoko_ga4_access_token_';
 
     /** wp-config.php constant with the Service Account JSON, or the path to the JSON file. */
     public const CREDENTIALS_CONSTANT = 'SPOKO_REST_GA4_CREDENTIALS';
@@ -158,6 +160,8 @@ class GA4Client
                 return ['source' => 'constant', 'json' => $value];
             }
 
+            // A local file named in wp-config.php, not a URL.
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
             return ['source' => 'file', 'json' => is_readable($value) ? (string) file_get_contents($value) : ''];
         }
 
@@ -197,7 +201,8 @@ class GA4Client
     private function getAccessToken(array $credentials): ?string
     {
         // Check cache first
-        $cached = wp_cache_get(self::TOKEN_CACHE_KEY, self::TOKEN_CACHE_GROUP);
+        $tokenKey = self::TOKEN_CACHE_KEY . md5($credentials['client_email'] . $credentials['private_key']);
+        $cached = wp_cache_get($tokenKey, CacheVersion::GROUP);
         if ($cached && isset($cached['token'], $cached['expires']) && $cached['expires'] > time()) {
             return $cached['token'];
         }
@@ -231,12 +236,12 @@ class GA4Client
         // Cache token (usually valid for 1 hour, cache for 55 minutes)
         $expiresIn = $body['expires_in'] ?? 3600;
         wp_cache_set(
-            self::TOKEN_CACHE_KEY,
+            $tokenKey,
             [
                 'token' => $body['access_token'],
                 'expires' => time() + $expiresIn - 300
             ],
-            self::TOKEN_CACHE_GROUP,
+            CacheVersion::GROUP,
             $expiresIn - 300
         );
 
@@ -263,8 +268,8 @@ class GA4Client
             'exp' => $now + 3600
         ];
 
-        $headerEncoded = $this->base64UrlEncode(json_encode($header));
-        $payloadEncoded = $this->base64UrlEncode(json_encode($payload));
+        $headerEncoded = $this->base64UrlEncode((string) wp_json_encode($header));
+        $payloadEncoded = $this->base64UrlEncode((string) wp_json_encode($payload));
         $signatureInput = "{$headerEncoded}.{$payloadEncoded}";
 
         $privateKey = openssl_pkey_get_private($credentials['private_key']);
@@ -327,7 +332,7 @@ class GA4Client
                     'Authorization' => "Bearer {$accessToken}",
                     'Content-Type' => 'application/json'
                 ],
-                'body' => json_encode($requestBody)
+                'body' => wp_json_encode($requestBody)
             ]
         );
 
@@ -411,7 +416,7 @@ class GA4Client
             default => 30
         };
 
-        return date('Y-m-d', strtotime("-{$days} days"));
+        return gmdate('Y-m-d', strtotime("-{$days} days"));
     }
 
     /**
@@ -419,6 +424,7 @@ class GA4Client
      */
     private function base64UrlEncode(string $data): string
     {
-        return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+        // base64url for the signed JWT that Google's token endpoint expects.
+        return rtrim(strtr(base64_encode($data), '+/', '-_'), '='); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
     }
 }

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+defined('ABSPATH') || exit;
+
+use Spoko\EnhancedRestAPI\Core\Plugin;
 use Spoko\EnhancedRestAPI\Services\TranslationCache;
 
 class AdminInterface
@@ -23,37 +26,21 @@ class AdminInterface
 
     public function register(): void
     {
-        // Add admin menu and handle form submissions
+        // Add admin menu; the settings page handles its own form submissions
         add_action('admin_menu', [$this, 'addAdminMenuPage']);
-        add_action('admin_post_clear_cache', [$this, 'handleCacheClear']);
-        add_action('admin_head', [$this, 'spoko_admin_custom_styles']);
-
+        add_action('admin_enqueue_scripts', [$this, 'enqueueStyles']);
     }
 
-    public function spoko_admin_custom_styles()
+    /**
+     * Full-width cards, on the plugin's own settings page only.
+     */
+    public function enqueueStyles(string $hook): void
     {
-        echo '<style>
-            .card {
-                max-width: 100%;
-                width: 100%;
-            }
+        if ($hook !== 'toplevel_page_' . self::MENU_SLUG) {
+            return;
+        }
 
-            #formatted_headline_preview {
-                font-size: 2.75rem;
-                font-weight: 300;
-                line-height: 1.25;
-
-                small {
-                    font-size: 1.5rem;
-                    white-space: nowrap;
-                }
-
-                b {
-                    font-weight: 700;
-                    white-space: nowrap;
-                }
-            }
-        </style>';
+        wp_enqueue_style('spoko-rest-admin', Plugin::assetUrl('css/admin.css'), [], Plugin::VERSION);
     }
 
     public function addAdminMenuPage(): void
@@ -70,7 +57,7 @@ class AdminInterface
 
     private function handleFormSubmission(): ?string
     {
-        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
             return null;
         }
 
@@ -95,24 +82,19 @@ class AdminInterface
 
         // Handle headless mode settings
         if (isset($_POST['save_headless']) && check_admin_referer(self::NONCE_HEADLESS)) {
-            $this->saveHeadlessSettings();
-            return 'Headless mode settings saved successfully!';
+            return $this->saveHeadlessSettings() ?? 'Headless mode settings saved successfully!';
         }
 
         // Handle GA4 settings
         if (isset($_POST['save_ga4']) && check_admin_referer(self::NONCE_GA4)) {
-            $credentialsResult = $this->saveGA4Settings();
-            if (is_string($credentialsResult)) {
-                return $credentialsResult; // Return debug/error message
-            }
-            return 'GA4 Popular Posts settings saved successfully!';
+            return $this->saveGA4Settings() ?? 'GA4 Popular Posts settings saved successfully!';
         }
 
         // Handle category images sync
         if (isset($_POST['sync_category_images']) && check_admin_referer(self::NONCE_CATEGORY_IMAGES)) {
             $synced = CategoryFeaturedImage::syncAllCategoryImages();
             if ($synced === -1) {
-                return 'Polylang is not active. Cannot sync category images.';
+                return 'Error: Polylang is not active. Cannot sync category images.';
             }
             return sprintf('Category images synced successfully! %d translation(s) updated.', $synced);
         }
@@ -125,6 +107,9 @@ class AdminInterface
 
         return null;
     }
+
+    // The save*Settings() methods run only from handleFormSubmission(), after its check_admin_referer().
+    // phpcs:disable WordPress.Security.NonceVerification.Missing
 
     private function saveHeadlinesSettings(): void
     {
@@ -172,14 +157,17 @@ class AdminInterface
         );
 
         // Save menu selections
-        $menu_pl = isset($_POST['menus_navbar_pl']) ? sanitize_text_field($_POST['menus_navbar_pl']) : '';
-        $menu_en = isset($_POST['menus_navbar_en']) ? sanitize_text_field($_POST['menus_navbar_en']) : '';
+        $menu_pl = isset($_POST['menus_navbar_pl']) ? sanitize_text_field(wp_unslash($_POST['menus_navbar_pl'])) : '';
+        $menu_en = isset($_POST['menus_navbar_en']) ? sanitize_text_field(wp_unslash($_POST['menus_navbar_en'])) : '';
 
         update_option('spoko_rest_menus_navbar_pl', $menu_pl);
         update_option('spoko_rest_menus_navbar_en', $menu_en);
     }
 
-    private function saveHeadlessSettings(): void
+    /**
+     * @return string|null An error message when the frontend URL was not saved.
+     */
+    private function saveHeadlessSettings(): ?string
     {
         // Save enabled/disabled state
         update_option(
@@ -188,21 +176,26 @@ class AdminInterface
         );
 
         // Save and sanitize the client URL
-        $client_url = isset($_POST['headless_client_url']) ? sanitize_text_field($_POST['headless_client_url']) : '';
+        $client_url = isset($_POST['headless_client_url']) ? sanitize_text_field(wp_unslash($_POST['headless_client_url'])) : '';
 
         // Remove trailing slash for consistency
         $client_url = rtrim($client_url, '/');
 
-        // Validate URL format if not empty
-        if (!empty($client_url) && !filter_var($client_url, FILTER_VALIDATE_URL)) {
-            // Don't save invalid URLs
-            $client_url = '';
+        // Keep only a URL the redirect can use
+        if ($client_url !== '' && HeadlessMode::buildRedirectUrl($client_url, '') === null) {
+            return 'Error: the frontend URL was not saved. Enter an absolute http(s) URL with a plain host name, '
+                . 'e.g. https://example.com. The previous URL is kept.';
         }
 
         update_option('spoko_rest_headless_client_url', $client_url);
+
+        return null;
     }
 
-    private function saveGA4Settings(): bool|string
+    /**
+     * @return string|null An error message when the credentials were not saved.
+     */
+    private function saveGA4Settings(): ?string
     {
         // Save enabled/disabled state
         update_option(
@@ -212,20 +205,21 @@ class AdminInterface
 
         // Save and sanitize Property ID (numeric string)
         $propertyId = isset($_POST['ga4_property_id'])
-            ? preg_replace('/[^0-9]/', '', sanitize_text_field($_POST['ga4_property_id']))
+            ? preg_replace('/[^0-9]/', '', sanitize_text_field(wp_unslash($_POST['ga4_property_id'])))
             : '';
         update_option('spoko_rest_ga4_property_id', $propertyId);
 
         // Save cache duration (in hours)
         $cacheHours = isset($_POST['ga4_cache_hours'])
-            ? max(1, min(24, (int) $_POST['ga4_cache_hours']))
+            ? max(1, min(24, absint(wp_unslash($_POST['ga4_cache_hours']))))
             : 6;
         update_option('spoko_rest_ga4_cache_hours', $cacheHours);
 
         // Save credentials JSON (only if provided - don't overwrite with empty)
         if (!empty($_POST['ga4_credentials'])) {
-            // Don't use sanitize_textarea_field() - it breaks \n in private_key
-            $credentials = wp_unslash($_POST['ga4_credentials']);
+            // Don't use sanitize_textarea_field() - it breaks \n in private_key. The JSON is
+            // validated below and only its re-encoded form is stored.
+            $credentials = wp_unslash($_POST['ga4_credentials']); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
             // Validate JSON format and required fields
             $decoded = json_decode($credentials, true);
@@ -247,13 +241,15 @@ class AdminInterface
             update_option('spoko_rest_ga4_credentials', wp_json_encode($decoded));
         }
 
-        return true;
+        return null;
     }
+
+    // phpcs:enable WordPress.Security.NonceVerification.Missing
 
     public function renderAdminPage(): void
     {
         if (!current_user_can('manage_options')) {
-            wp_die(__('You do not have sufficient permissions to access this page.'));
+            wp_die(esc_html__('You do not have sufficient permissions to access this page.', 'spoko-headless-rest-api'));
         }
 
         $message = $this->handleFormSubmission();
@@ -263,7 +259,7 @@ class AdminInterface
             <h1><?php echo esc_html(get_admin_page_title()); ?></h1>
 
             <?php if ($message): ?>
-                <div class="notice notice-success is-dismissible">
+                <div class="notice <?php echo str_starts_with($message, 'Error') ? 'notice-error' : 'notice-success'; ?> is-dismissible">
                     <p><?php echo esc_html($message); ?></p>
                 </div>
             <?php endif; ?>
@@ -618,9 +614,9 @@ class AdminInterface
                                 <?php if ($credentialsInfo): ?>
                                     <p class="description" style="color: green;">
                                         &#10003; Credentials <?php if ($fromConfig): ?>loaded from the <code><?php echo esc_html($constant); ?></code> constant in wp-config.php<?php else: ?>configured<?php endif; ?> for: <strong><?php echo esc_html($credentialsInfo); ?></strong><br>
-                                        <small><?php echo $fromConfig
+                                        <small><?php echo esc_html($fromConfig
                                             ? 'Any key saved on this page is ignored while the constant is defined.'
-                                            : 'Leave empty to keep existing credentials, or paste new JSON to replace.'; ?></small>
+                                            : 'Leave empty to keep existing credentials, or paste new JSON to replace.'); ?></small>
                                     </p>
                                 <?php else: ?>
                                     <p class="description" style="color: #d63638;">
@@ -751,6 +747,9 @@ class AdminInterface
                     <input type="hidden" name="sync_category_images" value="1">
                     <?php submit_button('Sync Category Images', 'secondary', 'sync_category_images_btn', false); ?>
                 </form>
+                <p>
+                    <a href="<?php echo esc_url(CategoryFeaturedImage::forceSyncCheckUrl()); ?>">Check categories for unsynced images again</a>
+                </p>
             </div>
             <?php endif; ?>
 
@@ -758,16 +757,16 @@ class AdminInterface
             <div class="card">
                 <h2 class="title">Cache Statistics</h2>
                 <p>
-                    <strong>Cache Type:</strong> <?php echo $stats['using_redis'] ? 'Redis' : 'Object Cache'; ?><br>
+                    <strong>Cache Type:</strong> <?php echo esc_html($stats['using_redis'] ? 'Redis' : 'Object Cache'); ?><br>
                     <?php if ($stats['using_redis']): ?>
                         <strong>Redis Version:</strong> <?php echo esc_html($stats['redis_version']); ?><br>
                         <strong>Memory Used:</strong> <?php echo esc_html($stats['redis_memory_used']); ?><br>
-                        <strong>Cache Hits:</strong> <?php echo number_format($stats['redis_hits']); ?><br>
-                        <strong>Cache Misses:</strong> <?php echo number_format($stats['redis_misses']); ?><br>
+                        <strong>Cache Hits:</strong> <?php echo esc_html(number_format((float) $stats['redis_hits'])); ?><br>
+                        <strong>Cache Misses:</strong> <?php echo esc_html(number_format((float) $stats['redis_misses'])); ?><br>
                     <?php endif; ?>
                     <strong>Cache Group:</strong> <?php echo esc_html($stats['group']); ?><br>
                     <strong>Cache Lifetime:</strong> <?php echo esc_html($stats['expire_time']); ?><br>
-                    <strong>Last Cleared:</strong> <?php echo $stats['last_cleared'] ? esc_html($stats['last_cleared']) : 'Never'; ?>
+                    <strong>Last Cleared:</strong> <?php echo esc_html($stats['last_cleared'] ? $stats['last_cleared'] : 'Never'); ?>
                 </p>
             </div>
 

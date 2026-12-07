@@ -7,8 +7,8 @@
  * Author: spoko.space
  * Author URI: https://spoko.space
  * Text Domain: spoko-headless-rest-api
- * Requires at least: 5.0
- * Requires PHP: 8.3
+ * Requires at least: 6.3
+ * Requires PHP: 8.1
  * License: GPL v2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  */
@@ -25,16 +25,16 @@ if (file_exists(__DIR__ . '/vendor/autoload.php')) {
     require_once __DIR__ . '/vendor/autoload.php';
 }
 
-spl_autoload_register(function ($class) {
+spl_autoload_register(function ($className) {
     $prefix = 'Spoko\\EnhancedRestAPI\\';
     $base_dir = plugin_dir_path(__FILE__) . 'src/';
 
     $len = strlen($prefix);
-    if (strncmp($prefix, $class, $len) !== 0) {
+    if (strncmp($prefix, $className, $len) !== 0) {
         return;
     }
 
-    $relative_class = substr($class, $len);
+    $relative_class = substr($className, $len);
     $file = $base_dir . str_replace('\\', '/', $relative_class) . '.php';
 
     if (file_exists($file)) {
@@ -44,12 +44,9 @@ spl_autoload_register(function ($class) {
 
 use Spoko\EnhancedRestAPI\Core\Plugin;
 
+// Settings stay when the plugin is deactivated; uninstall.php removes them when it is deleted.
 register_activation_hook(__FILE__, function() {
     add_option('spoko_rest_related_posts_enabled', '1');
-});
-
-register_deactivation_hook(__FILE__, function() {
-    delete_option('spoko_rest_related_posts_enabled');
 });
 
 function initEnhancedWPRestAPI(): Plugin
