@@ -343,7 +343,15 @@ Before a WordPress.org release, run [Plugin Check](https://wordpress.org/plugins
 on the WordPress.org build (`wp plugin check spoko-headless-rest-api --include-experimental`) and
 fix what it reports. Keep every upgrade notice under 300 characters.
 
-PLUGIN_CHECK_RESULT
+Last run: Plugin Check 2.2.0 on the 2.0.0 WordPress.org build, 2026-12-07, every check including the
+experimental and runtime ones: no errors, no warnings. The first run found five warnings, fixed in
+2.0.0: four `TextDomainMismatch` (the page quick edit borrowed core's text domain) and one
+`PostNotIn_post__not_in` (related posts now ask for one post more and drop the post itself).
+
+Plugin Check runs its runtime checks from WP-CLI only when the checked plugin is active,
+`plugin check` comes first on the command line (before `--path` and the other global options),
+Plugin Check's own folder is named `plugin-check`, and `wp-content/object-cache.php` is absent or
+its own drop-in. Otherwise it runs the static checks alone and does not say so.
 
 ## Tests
 
