@@ -100,17 +100,20 @@ class RelatedPosts
 
     private function getPostsQuery(int $post_id, array $tax_query, WP_REST_Request $request): array
     {
-        return get_posts([
+        $limit = (int) $request->get_param('limit');
+        // One post more instead of post__not_in (a slow NOT IN query): the post itself is dropped here.
+        $posts = get_posts([
             'post_type' => self::POST_TYPE,
             'post_status' => self::POST_STATUS,
-            'posts_per_page' => (int) $request->get_param('limit'),
-            'post__not_in' => [$post_id],
+            'posts_per_page' => $limit + 1,
             // Related posts are the ones sharing tags or categories.
             'tax_query' => $tax_query, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
             'orderby' => $request->get_param('orderby'),
             'order' => 'DESC',
             'suppress_filters' => false
         ]);
+
+        return array_slice(array_values(array_filter($posts, fn($post) => $post->ID !== $post_id)), 0, $limit);
     }
 
     private function getFeaturedImageUrls(int $post_id): ?array

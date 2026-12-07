@@ -4,6 +4,7 @@
 
 	<file>spoko-headless-rest-api.php</file>
 	<file>uninstall.php</file>
+	<file>updater.php</file>
 	<file>src</file>
 
 	<arg name="extensions" value="php"/>
@@ -63,8 +64,6 @@
 		<properties>
 			<property name="text_domain" type="array">
 				<element value="spoko-headless-rest-api"/>
-				<!-- The page quick edit reuses core's own strings ("Quick Edit", "Excerpt"). -->
-				<element value="default"/>
 			</property>
 		</properties>
 	</rule>

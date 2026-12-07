@@ -89,9 +89,9 @@ class PageExcerpt
         if ($post->post_type === 'page') {
             $actions['inline hide-if-no-js'] = sprintf(
                 '<button type="button" class="button-link editinline" aria-label="%s" aria-expanded="false">%s</button>',
-                /* translators: %s: Post title. Core's own string. */
-                esc_attr(sprintf(__('Quick edit &#8220;%s&#8221; inline', 'default'), $post->post_title)),
-                esc_html__('Quick Edit', 'default')
+                /* translators: %s: Post title. */
+                esc_attr(sprintf(__('Quick edit &#8220;%s&#8221; inline', 'spoko-headless-rest-api'), $post->post_title)),
+                esc_html__('Quick Edit', 'spoko-headless-rest-api')
             );
         }
         return $actions;
@@ -99,7 +99,7 @@ class PageExcerpt
 
     public function addExcerptColumn($columns): array
     {
-        $columns['excerpt'] = __('Excerpt', 'default');
+        $columns['excerpt'] = __('Excerpt', 'spoko-headless-rest-api');
         return $columns;
     }
 
@@ -124,7 +124,7 @@ class PageExcerpt
         <fieldset class="inline-edit-col-right">
             <div class="inline-edit-col">
                 <label>
-                    <span class="title"><?php esc_html_e('Excerpt', 'default'); ?></span>
+                    <span class="title"><?php esc_html_e('Excerpt', 'spoko-headless-rest-api'); ?></span>
                     <span class="input-text-wrap">
                         <textarea name="excerpt" cols="22" rows="2" class="excerpt ptitle"></textarea>
                     </span>
