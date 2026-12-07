@@ -315,6 +315,10 @@ There are two builds of the same code:
   the plugin directory does not allow plugins to update themselves; WordPress.org delivers its
   updates. The plugin loads the updater only when the file is there.
 
+A git checkout of this repository used as the plugin folder (a dev site, a junction to a worktree)
+has `updater.php` too, so WordPress offers it the GitHub releases as updates; installing one
+replaces the checkout's files with the zip. Leave auto-updates off for such a copy.
+
 Both zips have the top folder `spoko-headless-rest-api/` and hold only the plugin itself: the main
 file, `uninstall.php`, `src/`, `readme.txt` and `LICENSE` (the GitHub build adds `updater.php` and
 this README). `CLAUDE.md`, `docs/`, `art/`, `tests/`, `bin/`, `composer.json` and `phpcs.xml.dist`

@@ -38,7 +38,9 @@ rm -f "dist/$slug.zip" "dist/wporg/$slug.zip"
 git archive --format=zip --prefix="$slug/" -o "dist/$slug.zip" HEAD "${files[@]}" updater.php README.md
 # WordPress.org build: no updater (the directory forbids self-updates), readme.txt as the page.
 git archive --format=zip --prefix="$slug/" -o "dist/wporg/$slug.zip" HEAD "${files[@]}"
-if unzip -Z1 "dist/wporg/$slug.zip" | grep -q '/updater\.php$'; then
+# The listing first: a missing unzip then stops the script (set -e) instead of passing the check.
+listing=$(unzip -Z1 "dist/wporg/$slug.zip")
+if grep -q '/updater\.php$' <<<"$listing"; then
 	echo "The WordPress.org build contains updater.php; WordPress.org rejects self-updating plugins." >&2
 	rm -f "dist/wporg/$slug.zip"
 	exit 1

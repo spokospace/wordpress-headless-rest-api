@@ -159,7 +159,7 @@ final class Updater
      */
     private static function changelog(array $release): string
     {
-        return wp_kses_post($release['notes_html']);
+        return wp_kses_post($release['notes_html'] ?? '');
     }
 
     /**
