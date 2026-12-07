@@ -10,7 +10,7 @@ This plugin transforms WordPress into a powerful headless CMS by enhancing the R
 
 - **Pattern**: Singleton + Feature Factory
 - **PHP Version**: 8.1+
-- **WordPress**: 6.3+
+- **WordPress**: 6.9+
 - **Namespace**: `Spoko\EnhancedRestAPI`
 
 ### Directory Structure
