@@ -34,6 +34,8 @@ namespace {
     function apply_filters($hook, $value, ...$args) { return $value; }
 
     function get_post($id) { return $GLOBALS['posts'][$id] ?? null; }
+    function is_post_publicly_viewable($post) { return $post->post_status === 'publish'; }
+    function current_user_can($cap, ...$args) { return false; }
     function post_type_supports($type, $feature) { return $type !== 'no_author'; }
     function get_userdata($id) {
         return $id === 7 ? (object) ['display_name' => 'Jan', 'user_nicename' => 'jan', 'description' => ''] : false;
@@ -70,6 +72,8 @@ namespace {
         public string $post_title = '';
         public string $post_author = '0';
         public string $post_content = 'Some words';
+        public string $post_status = 'publish';
+        public string $post_password = '';
         public function __construct(public int $ID = 0) {}
     }
     class WP_Term_Query {
@@ -84,7 +88,7 @@ namespace {
 
     $src = dirname(__DIR__) . '/src';
     foreach (['Services/ErrorLogger', 'Services/CacheVersion', 'Services/TranslationCache',
-        'Features/PostFields', 'Features/TaxonomyFields', 'Features/RelatedPosts'] as $file) {
+        'Features/PostFields', 'Features/TaxonomyFields', 'Helpers/PostAccess', 'Features/RelatedPosts'] as $file) {
         require "$src/$file.php";
     }
 

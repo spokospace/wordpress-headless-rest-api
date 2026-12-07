@@ -26,39 +26,42 @@ class AdminInterface
     /** The tabs, in order; the address without `tab` opens the first one. */
     private const TABS = ['features', 'menus', 'headless', 'popular', 'headlines', 'cache'];
 
+    /** A tick box option: its type and sanitize callback. */
+    private const SWITCH = ['string', [self::class, 'sanitizeSwitch']];
+
     /**
-     * The option groups, one per tab form: option name => how it is sanitized. The option names are
-     * the ones the plugin has always used.
+     * The option groups, one per tab form: option name => its type and sanitize callback. The option
+     * names are the ones the plugin has always used.
      */
     private const SETTINGS = [
         'spoko_rest_features' => [
-            'spoko_rest_related_posts_enabled' => 'switch',
-            'spoko_rest_toc_enabled' => 'switch',
-            'spoko_rest_page_excerpt_enabled' => 'switch',
-            'spoko_rest_relative_urls_enabled' => 'switch',
-            'spoko_rest_post_counters_enabled' => 'switch',
-            'spoko_rest_anonymous_comments_enabled' => 'switch',
-            'spoko_rest_comment_notifications_enabled' => 'switch',
+            'spoko_rest_related_posts_enabled' => self::SWITCH,
+            'spoko_rest_toc_enabled' => self::SWITCH,
+            'spoko_rest_page_excerpt_enabled' => self::SWITCH,
+            'spoko_rest_relative_urls_enabled' => self::SWITCH,
+            'spoko_rest_post_counters_enabled' => self::SWITCH,
+            'spoko_rest_anonymous_comments_enabled' => self::SWITCH,
+            'spoko_rest_comment_notifications_enabled' => self::SWITCH,
         ],
         'spoko_rest_menus' => [
-            'spoko_rest_menus_enabled' => 'switch',
-            MenusEndpoint::OPTION_NAVBAR => 'navbar',
+            'spoko_rest_menus_enabled' => self::SWITCH,
+            MenusEndpoint::OPTION_NAVBAR => ['array', [MenusEndpoint::class, 'sanitizeNavbarMenus']],
         ],
         'spoko_rest_headless' => [
-            'spoko_rest_headless_mode_enabled' => 'switch',
-            'spoko_rest_headless_client_url' => 'client_url',
+            'spoko_rest_headless_mode_enabled' => self::SWITCH,
+            'spoko_rest_headless_client_url' => ['string', [self::class, 'sanitizeClientUrl']],
         ],
         'spoko_rest_ga4' => [
-            'spoko_rest_ga4_popular_enabled' => 'switch',
-            'spoko_rest_ga4_property_id' => 'property_id',
-            'spoko_rest_ga4_cache_hours' => 'cache_hours',
-            'spoko_rest_ga4_credentials' => 'credentials',
+            'spoko_rest_ga4_popular_enabled' => self::SWITCH,
+            'spoko_rest_ga4_property_id' => ['string', [self::class, 'sanitizePropertyId']],
+            'spoko_rest_ga4_cache_hours' => ['integer', [self::class, 'sanitizeCacheHours']],
+            'spoko_rest_ga4_credentials' => ['string', [self::class, 'sanitizeCredentials']],
         ],
         'spoko_rest_headlines' => [
-            'spoko_rest_headlines_posts_enabled' => 'switch',
-            'spoko_rest_headlines_pages_enabled' => 'switch',
-            'spoko_rest_headlines_categories_enabled' => 'switch',
-            'spoko_rest_headlines_post_tags_enabled' => 'switch',
+            'spoko_rest_headlines_posts_enabled' => self::SWITCH,
+            'spoko_rest_headlines_pages_enabled' => self::SWITCH,
+            'spoko_rest_headlines_categories_enabled' => self::SWITCH,
+            'spoko_rest_headlines_post_tags_enabled' => self::SWITCH,
         ],
     ];
 
@@ -128,17 +131,10 @@ class AdminInterface
     public static function registerSettings(): void
     {
         foreach (self::SETTINGS as $group => $options) {
-            foreach ($options as $option => $kind) {
+            foreach ($options as $option => [$type, $sanitize]) {
                 register_setting($group, $option, [
-                    'type' => $kind === 'navbar' ? 'array' : ($kind === 'cache_hours' ? 'integer' : 'string'),
-                    'sanitize_callback' => match ($kind) {
-                        'switch' => [self::class, 'sanitizeSwitch'],
-                        'navbar' => [MenusEndpoint::class, 'sanitizeNavbarMenus'],
-                        'client_url' => [self::class, 'sanitizeClientUrl'],
-                        'property_id' => [self::class, 'sanitizePropertyId'],
-                        'cache_hours' => [self::class, 'sanitizeCacheHours'],
-                        'credentials' => [self::class, 'sanitizeCredentials'],
-                    },
+                    'type' => $type,
+                    'sanitize_callback' => $sanitize,
                     'show_in_rest' => false,
                 ]);
             }

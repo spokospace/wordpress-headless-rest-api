@@ -5,6 +5,7 @@ namespace Spoko\EnhancedRestAPI\Features;
 
 defined('ABSPATH') || exit;
 
+use Spoko\EnhancedRestAPI\Helpers\PostAccess;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_Error;
@@ -123,19 +124,36 @@ class MenusEndpoint
     }
 
     /**
+     * The menus a guest may see, or null for theme editors, who see every menu. Guests get only what
+     * the frontend needs: the menus mapped to the navbar in the settings (term IDs from the map, slugs
+     * from the 1.x options), for languages the site still has.
+     *
+     * @return array<string, int|string>|null
+     */
+    private static function guestMenus(): ?array
+    {
+        if (current_user_can('edit_theme_options')) {
+            return null;
+        }
+
+        return array_intersect_key(self::configuredMenus(), array_flip(self::languages()));
+    }
+
+    /**
+     * @param array<string, int|string>|null $mapped guestMenus().
+     */
+    private static function isVisible(object $menu, ?array $mapped): bool
+    {
+        return $mapped === null || in_array((int) $menu->term_id, $mapped, true) || in_array($menu->slug, $mapped, true);
+    }
+
+    /**
      * Get all registered navigation menus
      */
     public function getAllMenus(WP_REST_Request $request): WP_REST_Response
     {
-        $menus = wp_get_nav_menus();
-
-        // Guests see only what the frontend needs: the menus mapped to the navbar in the settings.
-        if (!current_user_can('edit_theme_options')) {
-            // Term IDs from the map, slugs from the 1.x options; only for languages the site still has.
-            $mapped = array_intersect_key(self::configuredMenus(), array_flip(self::languages()));
-            $menus = array_values(array_filter($menus, fn($menu) => in_array((int) $menu->term_id, $mapped, true)
-                || in_array($menu->slug, $mapped, true)));
-        }
+        $mapped = self::guestMenus();
+        $menus = array_values(array_filter(wp_get_nav_menus(), fn($menu) => self::isVisible($menu, $mapped)));
 
         $response = array_map(fn($menu) => [
             'term_id' => $menu->term_id,
@@ -156,7 +174,8 @@ class MenusEndpoint
         $slug = $request->get_param('slug');
         $menu = wp_get_nav_menu_object($slug);
 
-        if (!$menu) {
+        // The same menus as the list: an unmapped menu looks missing to guests.
+        if (!$menu || !self::isVisible($menu, self::guestMenus())) {
             return new WP_Error(
                 'menu_not_found',
                 sprintf('Menu "%s" not found', $slug),
@@ -197,6 +216,16 @@ class MenusEndpoint
     {
         $items_by_id = [];
         $root_items = [];
+
+        // An item that links to a post the visitor may not see (a draft, a private post) is left out;
+        // its children move up like other orphans.
+        $items = array_filter($items, static function ($item): bool {
+            if ($item->type !== 'post_type') {
+                return true;
+            }
+            $post = get_post($item->object_id);
+            return $post && PostAccess::canSee($post);
+        });
 
         // First pass: index all items and format them
         foreach ($items as $item) {
