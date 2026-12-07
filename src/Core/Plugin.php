@@ -32,7 +32,7 @@ use Spoko\EnhancedRestAPI\Services\{
 final class Plugin extends Singleton
 {
     /** Must equal the main file's Version header (tests/cache.php checks it); also busts the asset caches. */
-    public const VERSION = '1.2.0';
+    public const VERSION = '2.0.0';
 
     /** Bump when an upgrade step is added to upgrade(). */
     private const SCHEMA_VERSION = 2;

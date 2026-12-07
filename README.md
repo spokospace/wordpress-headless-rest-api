@@ -299,3 +299,73 @@ define('SPOKO_REST_GA4_CREDENTIALS', '/home/example/ga4-service-account.json');
 ```
 6. Set cache duration (recommended: 6 hours)
 7. Save settings
+
+## Updates and releases
+
+There are two builds of the same code:
+
+- **GitHub build** (`dist/spoko-headless-rest-api.zip`, the GitHub release asset) updates itself
+  from this repo's GitHub releases (`updater.php`): the Plugins screen shows the new version, and
+  with **Enable auto-updates** on, WordPress installs it by itself. A release counts when its tag
+  is a higher version (`v2.0.1`), it is not a draft or a prerelease, and it has the asset
+  `spoko-headless-rest-api.zip`. Its **View details** popup shows the plugin's WordPress.org page
+  (banner, description, FAQ, screenshots, ratings) with the GitHub release's version and package;
+  a release WordPress.org does not have yet adds its notes on top of the changelog.
+- **WordPress.org build** (`dist/wporg/spoko-headless-rest-api.zip`) has no `updater.php`, since
+  the plugin directory does not allow plugins to update themselves; WordPress.org delivers its
+  updates. The plugin loads the updater only when the file is there.
+
+A git checkout of this repository used as the plugin folder (a dev site, a junction to a worktree)
+has `updater.php` too, so WordPress offers it the GitHub releases as updates; installing one
+replaces the checkout's files with the zip. Leave auto-updates off for such a copy.
+
+Both zips have the top folder `spoko-headless-rest-api/` and hold only the plugin itself: the main
+file, `uninstall.php`, `src/`, `readme.txt` and `LICENSE` (the GitHub build adds `updater.php` and
+this README). `CLAUDE.md`, `docs/`, `art/`, `tests/`, `bin/`, `composer.json` and `phpcs.xml.dist`
+stay in the repository.
+
+Releasing (no CI needed):
+
+1. Bump `Version:` in the plugin header, `Plugin::VERSION` in `src/Core/Plugin.php` and
+   `Stable tag` in `readme.txt` (the script refuses if they differ), add the changelog entry and
+   an upgrade notice (at most 300 characters) to `readme.txt`, merge to `main`.
+2. On `main`, run `bin/release.sh --publish`. It builds both zips with `git archive` from the
+   committed `HEAD` (it refuses with uncommitted changes) and creates the GitHub release
+   `v<version>` with the GitHub build and this version's `readme.txt` changelog entry as notes.
+   Without `--publish` it only builds the zips. On Windows, run it from Git Bash: `bash` started
+   from PowerShell may be WSL, whose git sees the checkout as modified and the script refuses.
+3. WordPress.org (SVN `https://plugins.svn.wordpress.org/spoko-headless-rest-api`): unzip the
+   WordPress.org build into the SVN checkout's `trunk/` (replacing its files),
+   `svn copy trunk tags/<version>`, and `svn commit --username spokospace`. SVN wants the SVN
+   password generated under Account & Security on profiles.wordpress.org, not the login password.
+   The directory assets are `art/wporg/*.jpg|png` and go to SVN `assets/` (not `trunk/`) with
+   `svn:mime-type` set.
+
+`.gitattributes` keeps the zips on LF line endings, also when the checkout uses `core.autocrlf`.
+
+Before a WordPress.org release, run [Plugin Check](https://wordpress.org/plugins/plugin-check/)
+on the WordPress.org build (`wp plugin check spoko-headless-rest-api --include-experimental`) and
+fix what it reports. Keep every upgrade notice under 300 characters.
+
+Last run: Plugin Check 2.2.0 on the 2.0.0 WordPress.org build, 2026-12-07, every check including the
+experimental and runtime ones: no errors, no warnings. The first run found five warnings, fixed in
+2.0.0: four `TextDomainMismatch` (the page quick edit borrowed core's text domain) and one
+`PostNotIn_post__not_in` (related posts now ask for one post more and drop the post itself).
+
+Plugin Check runs its runtime checks from WP-CLI only when the checked plugin is active,
+`plugin check` comes first on the command line (before `--path` and the other global options),
+Plugin Check's own folder is named `plugin-check`, and `wp-content/object-cache.php` is absent or
+its own drop-in. Otherwise it runs the static checks alone and does not say so.
+
+## Tests
+
+No WordPress install or database needed: WordPress functions are stubbed.
+
+```bash
+php tests/cache.php
+php tests/navbar.php
+php tests/rest-fields.php
+php tests/security.php
+php tests/settings.php
+php tests/updater.php
+```

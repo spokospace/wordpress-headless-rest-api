@@ -55,9 +55,9 @@ namespace {
         $GLOBALS['queries'][] = $args;
         $terms = $args['tax_query'][0]['terms'];
         $taxonomy = $args['tax_query'][0]['taxonomy'] === 'post_tag' ? 'post_tags' : 'post_categories';
-        return array_values(array_filter($GLOBALS['posts'], fn($post) => $post->post_type === 'post'
-            && !in_array($post->ID, $args['post__not_in'], true)
+        $posts = array_values(array_filter($GLOBALS['posts'], fn($post) => $post->post_type === 'post'
             && array_intersect($terms, wp_list_pluck($GLOBALS[$taxonomy][$post->ID] ?? [], 'term_id'))));
+        return array_slice($posts, 0, $args['posts_per_page']);
     }
     function get_term_meta($id, $key, $single = false) { return $GLOBALS['term_meta'][$id][$key] ?? ''; }
     function get_intermediate_image_sizes() { return ['thumbnail']; }
@@ -113,10 +113,10 @@ namespace {
     {
         return $GLOBALS['fields'][$type][$field]['get_callback']($data, $field, null, $type);
     }
-    function related(int $id): WP_REST_Response
+    function related(int $id, int $limit = 8): WP_REST_Response
     {
         return (new Spoko\EnhancedRestAPI\Features\RelatedPosts())
-            ->getRelatedPosts(new WP_REST_Request(['id' => $id, 'limit' => 8, 'orderby' => 'date']));
+            ->getRelatedPosts(new WP_REST_Request(['id' => $id, 'limit' => $limit, 'orderby' => 'date']));
     }
 }
 
@@ -184,6 +184,15 @@ namespace Spoko\EnhancedRestAPI\Tests\WithoutPolylang {
     check('without Polylang: no shared tag falls back to shared categories', $response->status === 200
         && array_column($response->data, 'id') === [10, 12]);
     check('without Polylang: a post that does not exist is 404', related(999)->status === 404);
+
+    // No post__not_in (Plugin Check: slow query): one post more is asked for and the post itself dropped.
+    check('limit 1: the first related post, the post itself left out', array_column(related(10, 1)->data, 'id') === [11]
+        && end($GLOBALS['queries'])['posts_per_page'] === 2 && !isset(end($GLOBALS['queries'])['post__not_in']));
+    check('limit 1 when the post is not among the results: still one post', array_column(related(20, 1)->data, 'id') === [10]);
+    $GLOBALS['post_tags'][21] = [(object) ['term_id' => 101]];
+    $GLOBALS['post_categories'][21] = [$category];
+    post(21, 'own-tag-only');
+    check('a tag only the post itself has falls back to categories', array_column(related(21)->data, 'id') === [10, 12, 20]);
 }
 
 namespace {
