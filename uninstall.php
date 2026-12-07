@@ -24,6 +24,8 @@ function spoko_rest_uninstall_site(): void
         'spoko_rest_comment_notifications_enabled',
         'spoko_rest_post_counters_enabled',
         'spoko_rest_menus_enabled',
+        'spoko_rest_menus_navbar',
+        // The per-language navbar options of 1.x.
         'spoko_rest_menus_navbar_pl',
         'spoko_rest_menus_navbar_en',
         'spoko_rest_headless_mode_enabled',

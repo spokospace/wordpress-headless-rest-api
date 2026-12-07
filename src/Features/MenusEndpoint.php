@@ -14,7 +14,7 @@ use WP_Error;
  * Supports multilingual menus with configurable menu-per-language mapping
  *
  * Endpoints:
- * - GET /wp-json/spoko/v1/navbar/{lang} - Get navbar menu for specific language (pl, en)
+ * - GET /wp-json/spoko/v1/navbar/{lang} - Get navbar menu for a language of the site (see languages())
  * - GET /wp-json/spoko/v1/menus - List menus: all of them for users who can edit_theme_options,
  *   only the navbar menus mapped in the settings for everyone else
  * - GET /wp-json/spoko/v1/menus/{slug} - Get any menu by slug
@@ -23,8 +23,22 @@ class MenusEndpoint
 {
     private const REST_NAMESPACE = 'spoko/v1';
     private const OPTION_ENABLED = 'spoko_rest_menus_enabled';
-    private const OPTION_MENU_PL = 'spoko_rest_menus_navbar_pl';
-    private const OPTION_MENU_EN = 'spoko_rest_menus_navbar_en';
+
+    /** Language slug => nav menu term ID, e.g. ['pl' => 12, 'en' => 15]. */
+    public const OPTION_NAVBAR = 'spoko_rest_menus_navbar';
+
+    /**
+     * The per-language options of 1.x, holding a menu slug. Copied into OPTION_NAVBAR on upgrade and
+     * still read for a language the map lacks; saving the settings deletes them. Drop the fallback
+     * in the next minor version.
+     */
+    private const LEGACY_OPTIONS = [
+        'pl' => 'spoko_rest_menus_navbar_pl',
+        'en' => 'spoko_rest_menus_navbar_en',
+    ];
+
+    /** Languages whose 1.x option sanitizeNavbarMenus() deleted in this request. */
+    private static array $deletedLegacy = [];
 
     public function registerRestRoutes(): void
     {
@@ -32,8 +46,9 @@ class MenusEndpoint
             return;
         }
 
-        // GET /navbar/{lang} - Get navbar menu for specific language
-        register_rest_route(self::REST_NAMESPACE, '/navbar/(?P<lang>pl|en)', [
+        // GET /navbar/{lang} - Get navbar menu for a language; the slug is checked in the callback,
+        // so a language the site does not have gets a 404 rather than a 400.
+        register_rest_route(self::REST_NAMESPACE, '/navbar/(?P<lang>[a-zA-Z0-9_-]+)', [
             'methods' => 'GET',
             'callback' => [$this, 'getNavbarMenu'],
             'permission_callback' => '__return_true',
@@ -41,8 +56,7 @@ class MenusEndpoint
                 'lang' => [
                     'required' => true,
                     'type' => 'string',
-                    'enum' => ['pl', 'en'],
-                    'description' => 'Language code (pl or en)'
+                    'description' => 'Language slug, e.g. en: a Polylang language, or the site language without Polylang'
                 ]
             ]
         ]);
@@ -74,14 +88,18 @@ class MenusEndpoint
      */
     public function getNavbarMenu(WP_REST_Request $request): WP_REST_Response|WP_Error
     {
-        $lang = $request->get_param('lang');
+        $lang = (string) $request->get_param('lang');
 
-        // Get configured menu slug for this language
-        $menu_slug = match ($lang) {
-            'pl' => get_option(self::OPTION_MENU_PL, ''),
-            'en' => get_option(self::OPTION_MENU_EN, ''),
-            default => ''
-        };
+        if (!in_array($lang, self::languages(), true)) {
+            return new WP_Error(
+                'language_not_found',
+                sprintf('Language "%s" is not configured on this site', $lang),
+                ['status' => 404]
+            );
+        }
+
+        // Configured menu (term ID, or a slug from the 1.x options) for this language
+        $menu_slug = self::getConfiguredMenu($lang);
 
         if (empty($menu_slug)) {
             return new WP_Error(
@@ -113,8 +131,10 @@ class MenusEndpoint
 
         // Guests see only what the frontend needs: the menus mapped to the navbar in the settings.
         if (!current_user_can('edit_theme_options')) {
-            $mapped = array_filter([self::getConfiguredMenu('pl'), self::getConfiguredMenu('en')]);
-            $menus = array_values(array_filter($menus, fn($menu) => in_array($menu->slug, $mapped, true)));
+            // Term IDs from the map, slugs from the 1.x options; only for languages the site still has.
+            $mapped = array_intersect_key(self::configuredMenus(), array_flip(self::languages()));
+            $menus = array_values(array_filter($menus, fn($menu) => in_array((int) $menu->term_id, $mapped, true)
+                || in_array($menu->slug, $mapped, true)));
         }
 
         $response = array_map(fn($menu) => [
@@ -258,29 +278,164 @@ class MenusEndpoint
     }
 
     /**
-     * Get available menus for admin dropdown
+     * Get available menus for admin dropdown: term ID => name
+     *
+     * @return array<int|string, string>
      */
     public static function getMenusForSelect(): array
     {
-        $menus = wp_get_nav_menus();
-        $options = ['' => '— Select menu —'];
+        $options = ['' => __('— Select menu —', 'spoko-headless-rest-api')];
 
-        foreach ($menus as $menu) {
-            $options[$menu->slug] = $menu->name;
+        foreach (wp_get_nav_menus() as $menu) {
+            $options[(int) $menu->term_id] = $menu->name;
         }
 
         return $options;
     }
 
     /**
-     * Get configured menu slug for language
+     * Language slugs the navbar route serves. With Polylang: its languages. Without it there is
+     * nothing to check against, so: the site language (from the locale, `de_DE` gives `de`) plus
+     * every language that already has a menu, e.g. `pl` and `en` kept from 1.x.
+     *
+     * @return string[]
      */
-    public static function getConfiguredMenu(string $lang): string
+    public static function languages(): array
     {
-        return match ($lang) {
-            'pl' => get_option(self::OPTION_MENU_PL, ''),
-            'en' => get_option(self::OPTION_MENU_EN, ''),
-            default => ''
-        };
+        if (function_exists('pll_languages_list')) {
+            return array_map('strval', (array) pll_languages_list(['fields' => 'slug']));
+        }
+
+        $site = strtolower(explode('_', get_locale())[0]);
+
+        return array_values(array_unique([$site, ...array_map('strval', array_keys(self::configuredMenus()))]));
+    }
+
+    /**
+     * Rows of the settings screen: language slug => name (Polylang's name, or the slug in capitals).
+     *
+     * @return array<string, string>
+     */
+    public static function languageNames(): array
+    {
+        $slugs = self::languages();
+        $names = function_exists('pll_languages_list') ? (array) pll_languages_list(['fields' => 'name']) : [];
+
+        return array_combine(
+            $slugs,
+            count($names) === count($slugs) ? array_map('strval', $names) : array_map('strtoupper', $slugs)
+        );
+    }
+
+    /**
+     * The navbar menus: language slug => menu term ID, or a menu slug for a language the map lacks
+     * but a 1.x option still sets.
+     *
+     * @return array<string, int|string>
+     */
+    public static function configuredMenus(): array
+    {
+        $map = self::menuIds(get_option(self::OPTION_NAVBAR, []));
+
+        foreach (self::LEGACY_OPTIONS as $lang => $option) {
+            $legacy = (string) get_option($option, '');
+            if (!isset($map[$lang]) && $legacy !== '') {
+                $map[$lang] = $legacy;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Configured menu for a language: a term ID, a slug from a 1.x option, or '' when none.
+     */
+    public static function getConfiguredMenu(string $lang): int|string
+    {
+        return self::configuredMenus()[$lang] ?? '';
+    }
+
+    /**
+     * Term ID of the configured menu for a language, 0 when none or when its 1.x slug names no menu.
+     * The settings screen selects by ID, so a menu still read from a 1.x option shows as chosen.
+     */
+    public static function configuredMenuId(string $lang): int
+    {
+        $menu = self::getConfiguredMenu($lang);
+
+        return is_int($menu) ? $menu : self::menuIdFromSlug($menu);
+    }
+
+    /**
+     * Sanitize callback of OPTION_NAVBAR (registered by the settings screen): the posted rows, language
+     * slug => term ID, kept for the site's languages only, 0 for none dropped. The map then holds every
+     * choice, so the 1.x options are deleted.
+     *
+     * WordPress runs this twice on the first save (update_option() falls through to add_option()). By
+     * the second run the 1.x options are gone, and without Polylang languages() no longer lists their
+     * languages, so the languages whose 1.x option this request deleted stay allowed.
+     *
+     * @param mixed $value
+     * @return array<string, int>
+     */
+    public static function sanitizeNavbarMenus($value): array
+    {
+        $languages = self::languages();
+        if (!function_exists('pll_languages_list')) {
+            $languages = [...$languages, ...self::$deletedLegacy];
+        }
+        $map = array_intersect_key(self::menuIds($value), array_flip($languages));
+
+        foreach (self::LEGACY_OPTIONS as $lang => $option) {
+            if (get_option($option, '') !== '') {
+                self::$deletedLegacy[] = $lang;
+            }
+            delete_option($option);
+        }
+
+        return $map;
+    }
+
+    /**
+     * A stored or posted map with positive term IDs only.
+     *
+     * @param mixed $value
+     * @return array<string, int>
+     */
+    private static function menuIds($value): array
+    {
+        return is_array($value) ? array_filter(array_map('absint', $value)) : [];
+    }
+
+    /**
+     * Term ID of the menu a 1.x option names by slug, 0 when there is none.
+     */
+    private static function menuIdFromSlug(string $slug): int
+    {
+        $menu = $slug !== '' ? wp_get_nav_menu_object($slug) : false;
+
+        return $menu ? (int) $menu->term_id : 0;
+    }
+
+    /**
+     * Upgrade from 1.x: copy the per-language options into the map, when the map is still empty.
+     * A slug that names no menu is not copied; the fallback in configuredMenus() keeps answering
+     * for it exactly as 1.x did.
+     */
+    public static function migrateLegacyOptions(): void
+    {
+        if (get_option(self::OPTION_NAVBAR)) {
+            return;
+        }
+
+        $map = [];
+        foreach (self::LEGACY_OPTIONS as $lang => $option) {
+            $map[$lang] = self::menuIdFromSlug((string) get_option($option, ''));
+        }
+        $map = array_filter($map);
+
+        if ($map) {
+            update_option(self::OPTION_NAVBAR, $map);
+        }
     }
 }

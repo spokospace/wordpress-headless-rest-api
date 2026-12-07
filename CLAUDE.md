@@ -47,7 +47,7 @@ All custom endpoints use the `spoko/v1` namespace (following WordPress REST API 
 
 | Endpoint | Description |
 |----------|-------------|
-| `GET /wp-json/spoko/v1/navbar/{lang}` | Navigation menu (pl/en) |
+| `GET /wp-json/spoko/v1/navbar/{lang}` | Navigation menu for a Polylang language (or the site language) |
 | `GET /wp-json/spoko/v1/menus` | List all menus |
 | `GET /wp-json/spoko/v1/menus/{slug}` | Get menu by slug |
 | `GET /wp-json/spoko/v1/posts/{id}/related` | Related posts by tags/categories |
@@ -108,11 +108,11 @@ class MyFeature
 
 ## Configuration
 
-All features can be toggled via WordPress admin panel: **Headless REST API** menu.
+All features can be toggled in wp-admin under **Settings → Headless REST API** (`AdminInterface`, Settings API with one option group per tab).
 
 Options are stored with prefix `spoko_rest_*`:
 - `spoko_rest_menus_enabled`
-- `spoko_rest_menus_navbar_pl` / `spoko_rest_menus_navbar_en`
+- `spoko_rest_menus_navbar` (language slug => menu term ID; the 1.x `_pl` / `_en` options are a read fallback)
 - `spoko_rest_related_posts_enabled`
 - `spoko_rest_toc_enabled`
 - `spoko_rest_headless_mode_enabled`

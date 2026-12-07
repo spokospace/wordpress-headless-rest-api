@@ -1,5 +1,115 @@
-/* Settings page of Spoko Headless REST API (loaded on that page only). */
-.card {
-    max-width: 100%;
-    width: 100%;
+/*
+ * Settings page of Spoko Headless REST API (loaded on that page only). The look of Spoko Content Editor
+ * for MCP: colours, type and the admin colour of WordPress. Every rule starts with `.wrap.spoko-rest`,
+ * the page's wrapper, so nothing else in wp-admin changes and the rules win over WordPress's own `.wrap`.
+ */
+.wrap.spoko-rest { --text: #1d2327; --muted: #50575e; --line: #dcdcde; --line-soft: #f0f0f1; --bg: #f0f0f1; --surface: #fff; --subtle: #f6f7f7; --link: #2271b1; --link-hover: #135e96; --info-soft: #f0f6fc; --accent: var(--wp-admin-theme-color, #3858e9); --accent-soft: color-mix(in srgb, var(--accent) 8%, #fff); --ok: #00a32a; --ok-text: #007017; --ok-soft: #edfaef; --warn: #dba617; --warn-icon: #996800; --warn-text: #755100; --warn-soft: #fcf9e8; --danger: #d63638; --danger-text: #b32d2e; --danger-soft: #fcf0f1; --mono: Consolas, Monaco, monospace; --radius: 8px; }
+.wrap.spoko-rest *, .wrap.spoko-rest *::before, .wrap.spoko-rest *::after { box-sizing: border-box; }
+.wrap.spoko-rest h1, .wrap.spoko-rest h2, .wrap.spoko-rest h3, .wrap.spoko-rest p { margin: 0; }
+.wrap.spoko-rest h1 { padding: 0; font-size: 22px; font-weight: 600; line-height: 1.3; }
+.wrap.spoko-rest h2 { font-size: 16px; font-weight: 600; line-height: 1.4; }
+.wrap.spoko-rest h3 { font-size: 14px; font-weight: 600; line-height: 1.5; }
+.wrap.spoko-rest a { color: var(--link); }
+.wrap.spoko-rest a:hover { color: var(--link-hover); }
+.wrap.spoko-rest :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.wrap.spoko-rest code { padding: 1px 6px; border: 1px solid var(--line); border-radius: 2px; background: var(--subtle); color: var(--text); font: 12.5px/1.5 var(--mono); overflow-wrap: anywhere; }
+.wrap.spoko-rest .muted { color: var(--muted); }
+
+/* Page header */
+.wrap.spoko-rest .page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 24px; margin-bottom: 20px; }
+.wrap.spoko-rest .page-head .lede { max-width: 33rem; margin-top: 4px; color: var(--muted); }
+.wrap.spoko-rest .wp-header-end { display: none; }
+
+/* Badges: a state in words, on a tint */
+.wrap.spoko-rest .badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 2px; background: var(--bg); color: var(--muted); font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap; }
+.wrap.spoko-rest .badge.ok { background: var(--ok-soft); color: var(--ok-text); }
+.wrap.spoko-rest .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #a7aaad; }
+.wrap.spoko-rest .badge.ok .dot, .wrap.spoko-rest .tile.ok .dot { background: var(--ok); }
+.wrap.spoko-rest .tile.warn .dot { background: var(--warn); }
+.wrap.spoko-rest .head-badge { margin-top: 4px; padding: 5px 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; }
+
+/* Notices */
+.wrap.spoko-rest .notice.inline { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 6px 12px; align-items: start; margin: 0 0 16px; box-shadow: none; padding: 12px 16px; border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 4px; background: var(--surface); }
+.wrap.spoko-rest .notice.inline > svg { margin-top: 1px; color: var(--muted); }
+.wrap.spoko-rest .notice.inline > p { max-width: 40rem; margin: 0; padding: 0; }
+.wrap.spoko-rest .notice.inline.ok { border-color: #b8e6bf; border-left-color: var(--ok); background: var(--ok-soft); }
+.wrap.spoko-rest .notice.inline.ok > svg { color: var(--ok-text); }
+.wrap.spoko-rest .notice.inline.error { border-color: #f5c2c3; border-left-color: var(--danger); background: var(--danger-soft); }
+.wrap.spoko-rest .notice.inline.error > svg { color: var(--danger-text); }
+.wrap.spoko-rest .notice.inline.warn { border-color: #f0dc9e; border-left-color: var(--warn); background: var(--warn-soft); }
+.wrap.spoko-rest .notice.inline.warn > svg { color: var(--warn-icon); }
+.wrap.spoko-rest .notice.inline.info { border-color: #c5d9ed; border-left-color: var(--link); background: var(--info-soft); }
+.wrap.spoko-rest .notice.inline.info > svg { color: var(--link); }
+.wrap.spoko-rest .notice.inline.inset { margin: 12px 0 0; padding: 10px 12px; font-size: 13px; }
+.wrap.spoko-rest .notice:not(.inline) { margin: 0 0 16px; }
+
+/* Status: a row of tiles */
+.wrap.spoko-rest .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 24px; padding: 0; list-style: none; }
+.wrap.spoko-rest .tile { position: relative; display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 1px 1px rgb(0 0 0 / 4%); }
+.wrap.spoko-rest .tile.warn { border-color: var(--warn); }
+.wrap.spoko-rest .tile-label { padding-right: 16px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; line-height: 1.5; text-transform: uppercase; }
+.wrap.spoko-rest .tile-value { margin-top: 6px; font-size: 20px; font-weight: 600; line-height: 1.3; }
+.wrap.spoko-rest .tile-detail { margin-top: 4px; color: var(--muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.wrap.spoko-rest .tile .dot { position: absolute; top: 19px; right: 16px; }
+@media (max-width: 960px) {
+  .wrap.spoko-rest .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+@media (max-width: 700px) {
+  .wrap.spoko-rest .tile { padding: 12px 12px 14px; }
+  .wrap.spoko-rest .tile .dot { top: 17px; right: 12px; }
+  .wrap.spoko-rest .tile-value { font-size: 18px; }
+}
+
+/* Tabs */
+.wrap.spoko-rest .tabs { display: flex; gap: 4px; margin-bottom: 20px; border-bottom: 1px solid #c3c4c7; overflow-x: auto; }
+.wrap.spoko-rest .tabs a { display: inline-flex; align-items: center; gap: 8px; padding: 11px 14px 12px; color: var(--muted); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.wrap.spoko-rest .tabs a:hover { color: var(--text); box-shadow: inset 0 -3px 0 #c3c4c7; }
+.wrap.spoko-rest .tabs a[aria-current="page"] { color: var(--text); box-shadow: inset 0 -3px 0 var(--accent); }
+.wrap.spoko-rest .tabs a:focus-visible { outline-offset: -2px; }
+.wrap.spoko-rest .tabs .count { padding: 0 7px; border-radius: 2px; background: var(--line); color: var(--text); font-size: 12px; line-height: 18px; }
+.wrap.spoko-rest .tabs a[aria-current="page"] .count { background: var(--accent-soft); }
+@media (max-width: 600px) {
+  .wrap.spoko-rest .tabs { gap: 0; }
+  .wrap.spoko-rest .tabs a { gap: 5px; padding: 11px 8px 12px; font-size: 13px; }
+}
+
+/* WordPress draws its own ticks on these; the browser's own, in the admin colour, are what the look uses */
+.wrap.spoko-rest input[type="checkbox"] { appearance: auto; min-width: 0; border: 0; background: none; box-shadow: none; }
+.wrap.spoko-rest input[type="checkbox"]::before { content: none; }
+.wrap.spoko-rest .save-bar .button, .wrap.spoko-rest .card-body .button { margin: 0; }
+
+/* Cards */
+.wrap.spoko-rest .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+.wrap.spoko-rest .card { max-width: none; min-width: 0; margin-top: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 1px 1px rgb(0 0 0 / 4%); }
+.wrap.spoko-rest .card-head { padding: 14px 24px; border-bottom: 1px solid var(--line); }
+.wrap.spoko-rest .card-head .lede { max-width: 40rem; margin-top: 4px; color: var(--muted); }
+.wrap.spoko-rest .card-body { padding: 20px 24px 24px; }
+.wrap.spoko-rest .card-body > * + * { margin-top: 12px; }
+
+/* Settings: one row per setting */
+.wrap.spoko-rest .setting { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 8px 24px; padding: 20px 24px; border-top: 1px solid var(--line-soft); }
+.wrap.spoko-rest .card-head + .setting { border-top: 0; }
+.wrap.spoko-rest .setting-body { max-width: 40rem; }
+.wrap.spoko-rest .check { display: flex; align-items: flex-start; gap: 10px; }
+.wrap.spoko-rest .check + .check { margin-top: 10px; }
+.wrap.spoko-rest .check input { flex: none; width: 18px; height: 18px; margin: 1.5px 0 0; accent-color: var(--accent); }
+.wrap.spoko-rest .has-check > :not(.check) { margin-left: 28px; }
+.wrap.spoko-rest .desc { max-width: 36rem; margin-top: 6px; color: var(--muted); }
+.wrap.spoko-rest .value { font-weight: 600; }
+.wrap.spoko-rest .input { display: block; box-shadow: none; width: 100%; max-width: 28rem; min-height: 40px; padding: 0 12px; border: 1px solid #8c8f94; border-radius: 2px; background: var(--surface); color: var(--text); font: 13px var(--mono); }
+.wrap.spoko-rest .input.short { display: inline-block; width: 6rem; margin-right: 6px; }
+.wrap.spoko-rest textarea.input { max-width: 40rem; padding: 8px 12px; }
+.wrap.spoko-rest select.menu-select { width: 100%; max-width: 28rem; min-height: 40px; }
+.wrap.spoko-rest .list { margin: 0; padding-left: 18px; list-style: disc; }
+.wrap.spoko-rest .list li { margin: 0; }
+.wrap.spoko-rest .list li + li { margin-top: 6px; }
+.wrap.spoko-rest .steps { margin: 0; padding-left: 20px; }
+.wrap.spoko-rest .steps li { margin: 0; }
+.wrap.spoko-rest .steps li + li { margin-top: 6px; }
+.wrap.spoko-rest .save-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 14px 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 1px 1px rgb(0 0 0 / 4%); }
+@media (max-width: 782px) {
+  .wrap.spoko-rest .setting { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .wrap.spoko-rest .card-head { padding: 12px 16px; }
+  .wrap.spoko-rest .card-body { padding: 16px; }
+  .wrap.spoko-rest .save-bar { padding: 12px 16px; }
 }

@@ -51,6 +51,7 @@ namespace {
     function get_avatar_url($id) { return 'https://avatar.example/jan'; }
     function get_author_posts_url($id, $nicename = '') { return 'https://blog.example/author/' . $nicename . '/'; }
     function wp_get_nav_menus() { return $GLOBALS['menus']; }
+    function absint($value) { return abs((int) $value); }
     function _prime_post_caches($ids, $terms = true, $meta = true) {}
     function wp_parse_url($url) { return parse_url($url); }
     function register_rest_route($namespace, $route, $args) { $GLOBALS['routes'][$namespace . $route] = $args; }
