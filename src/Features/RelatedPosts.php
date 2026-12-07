@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+defined('ABSPATH') || exit;
+
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_Term_Query;
@@ -102,7 +104,8 @@ class RelatedPosts
             'post_status' => self::POST_STATUS,
             'posts_per_page' => (int) $request->get_param('limit'),
             'post__not_in' => [$post_id],
-            'tax_query' => $tax_query,
+            // Related posts are the ones sharing tags or categories.
+            'tax_query' => $tax_query, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
             'orderby' => $request->get_param('orderby'),
             'order' => 'DESC',
             'suppress_filters' => false
@@ -153,15 +156,18 @@ class RelatedPosts
     {
         return array_map(function ($post) {
             $featured_image_id = get_post_thumbnail_id($post->ID);
+            $date = get_post_datetime($post);
             return [
                 'id' => $post->ID,
                 'title' => ['rendered' => get_the_title($post)],
                 'slug' => $post->post_name,
                 'link' => wp_make_link_relative(get_permalink($post)),
-                'date' => ($date = get_post_datetime($post)) ? $date->format('c') : null,
+                'date' => $date ? $date->format('c') : null,
                 'featured_media' => $featured_image_id,
                 'featured_image_urls' => $this->getFeaturedImageUrls($post->ID),
                 'featured_image_alt' => get_post_meta($featured_image_id, '_wp_attachment_image_alt', true),
+                // Core's filter, applied as the posts endpoint does.
+                // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
                 'excerpt' => ['rendered' => apply_filters('the_excerpt', get_the_excerpt($post))],
                 'categories_data' => $this->getCategoriesData($post->ID)
             ];

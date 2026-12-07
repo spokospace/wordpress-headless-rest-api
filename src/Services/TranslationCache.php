@@ -3,11 +3,13 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Services;
 
+defined('ABSPATH') || exit;
+
+/**
+ * translations_data of posts and terms, under keys from CacheVersion::key().
+ */
 class TranslationCache
 {
-    // Cache group name
-    private const CACHE_GROUP = 'spoko_rest_api';
-
     // Cache lifetime (1 hour)
     private const CACHE_EXPIRE = HOUR_IN_SECONDS;
 
@@ -20,14 +22,14 @@ class TranslationCache
 
     public function get(string $type, int $id, callable $callback): ?array
     {
-        $key = $this->generateCacheKey($type, $id);
-        $data = wp_cache_get($key, self::CACHE_GROUP);
+        $key = CacheVersion::key(self::CACHE_KEY_PREFIX . "_{$type}_{$id}");
+        $data = wp_cache_get($key, CacheVersion::GROUP);
 
         if ($data === false) {
             try {
                 $data = $callback();
                 if ($data !== null) {
-                    wp_cache_set($key, $data, self::CACHE_GROUP, self::CACHE_EXPIRE);
+                    wp_cache_set($key, $data, CacheVersion::GROUP, self::CACHE_EXPIRE);
                 }
             } catch (\Exception $e) {
                 $this->logger->logError('Cache callback error', [
@@ -42,18 +44,16 @@ class TranslationCache
         return $data;
     }
 
+    /**
+     * The "Clear cache" button: every versioned entry of the plugin (translations, popular posts)
+     * becomes stale.
+     */
     public function clear(): void
     {
-        if (function_exists('wp_cache_delete_group')) {
-            // Use wp_cache_delete_group if available (Redis Object Cache Pro)
-            wp_cache_delete_group(self::CACHE_GROUP);
-        } else {
-            // Fallback for older versions - mark group as invalid
-            wp_cache_set('purge_' . self::CACHE_GROUP, microtime(true), self::CACHE_GROUP);
-        }
+        CacheVersion::purge();
 
         $this->logger->logError('Cache cleared', [
-            'group' => self::CACHE_GROUP,
+            'group' => CacheVersion::GROUP,
             'time' => current_time('mysql')
         ]);
     }
@@ -61,13 +61,14 @@ class TranslationCache
     public function getStats(): array
     {
         $stats = [
-            'group' => self::CACHE_GROUP,
+            'group' => CacheVersion::GROUP,
             'expire_time' => self::CACHE_EXPIRE . 's',
             'using_redis' => false,
             'last_cleared' => get_option('spoko_rest_cache_last_clear')
         ];
 
-        if (function_exists('wp_redis') && $redis = wp_redis()) {
+        $redis = function_exists('wp_redis') ? wp_redis() : null;
+        if ($redis) {
             try {
                 $info = $redis->info();
                 $stats['using_redis'] = true;
@@ -83,11 +84,6 @@ class TranslationCache
         }
 
         return $stats;
-    }
-
-    private function generateCacheKey(string $type, int $id): string
-    {
-        return self::CACHE_KEY_PREFIX . "_{$type}_{$id}";
     }
 
     public function sanitizeData(?array $data): ?array

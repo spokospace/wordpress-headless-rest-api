@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+defined('ABSPATH') || exit;
+
+use Spoko\EnhancedRestAPI\Core\Plugin;
+
 /**
  * Adds featured image support for categories
  * Allows setting a featured image in the category edit screen
@@ -12,6 +16,9 @@ namespace Spoko\EnhancedRestAPI\Features;
 class CategoryFeaturedImage
 {
     private const META_KEY = 'featured_image';
+    private const NONCE_SAVE = 'spoko_category_featured_image';
+    private const NONCE_SAVE_FIELD = 'spoko_category_featured_image_nonce';
+    private const NONCE_FORCE_CHECK = 'spoko_force_sync_check';
 
     /**
      * Flag to prevent infinite loop during translation sync
@@ -61,8 +68,9 @@ class CategoryFeaturedImage
         $screen = get_current_screen();
         $isCategoryPage = $screen && ($screen->taxonomy === 'category' || $screen->base === 'edit-tags');
 
-        // Check if migration was already done (skip check if force_check is set)
-        $forceCheck = isset($_GET['force_sync_check']);
+        // Check if migration was already done (skip check if force_check is set by a valid link)
+        $forceCheck = isset($_GET['force_sync_check'], $_GET['_wpnonce'])
+            && wp_verify_nonce(sanitize_key(wp_unslash($_GET['_wpnonce'])), self::NONCE_FORCE_CHECK);
         if (!$forceCheck && get_option('spoko_category_images_synced', false)) {
             return;
         }
@@ -94,14 +102,27 @@ class CategoryFeaturedImage
     }
 
     /**
-     * Check if there are categories with unsynced featured images
+     * Link to the categories screen that runs the unsynced-images check even after a sync
      */
-    private function hasUnsyncedImages(): bool
+    public static function forceSyncCheckUrl(): string
+    {
+        return wp_nonce_url(
+            admin_url('edit-tags.php?taxonomy=category&force_sync_check=1'),
+            self::NONCE_FORCE_CHECK
+        );
+    }
+
+    /**
+     * Categories that have a featured image. Admin only (categories screen, sync button).
+     *
+     * @return \WP_Term[]
+     */
+    private static function categoriesWithImage(): array
     {
         $categories = get_terms([
             'taxonomy' => 'category',
             'hide_empty' => false,
-            'meta_query' => [
+            'meta_query' => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
                 [
                     'key' => self::META_KEY,
                     'compare' => 'EXISTS',
@@ -109,7 +130,16 @@ class CategoryFeaturedImage
             ],
         ]);
 
-        if (is_wp_error($categories) || empty($categories)) {
+        return is_wp_error($categories) ? [] : $categories;
+    }
+
+    /**
+     * Check if there are categories with unsynced featured images
+     */
+    private function hasUnsyncedImages(): bool
+    {
+        $categories = self::categoriesWithImage();
+        if (!$categories) {
             return false;
         }
 
@@ -146,7 +176,7 @@ class CategoryFeaturedImage
     public function runMigration(): void
     {
         if (!current_user_can('manage_categories')) {
-            wp_die(__('Unauthorized', 'spoko-headless-rest-api'));
+            wp_die(esc_html__('Unauthorized', 'spoko-headless-rest-api'));
         }
 
         check_admin_referer('sync_category_images');
@@ -170,18 +200,8 @@ class CategoryFeaturedImage
             return -1;
         }
 
-        $categories = get_terms([
-            'taxonomy' => 'category',
-            'hide_empty' => false,
-            'meta_query' => [
-                [
-                    'key' => 'featured_image',
-                    'compare' => 'EXISTS',
-                ],
-            ],
-        ]);
-
-        if (is_wp_error($categories) || empty($categories)) {
+        $categories = self::categoriesWithImage();
+        if (!$categories) {
             return 0;
         }
 
@@ -194,7 +214,7 @@ class CategoryFeaturedImage
                 continue;
             }
 
-            $imageId = get_term_meta($category->term_id, 'featured_image', true);
+            $imageId = get_term_meta($category->term_id, self::META_KEY, true);
             if (!$imageId) {
                 continue;
             }
@@ -216,9 +236,9 @@ class CategoryFeaturedImage
                     continue;
                 }
 
-                $existingImage = get_term_meta($translatedTermId, 'featured_image', true);
+                $existingImage = get_term_meta($translatedTermId, self::META_KEY, true);
                 if ((int) $existingImage !== (int) $imageId) {
-                    update_term_meta($translatedTermId, 'featured_image', (int) $imageId);
+                    update_term_meta($translatedTermId, self::META_KEY, (int) $imageId);
                     $synced++;
                 }
             }
@@ -242,6 +262,7 @@ class CategoryFeaturedImage
                 <img id="category-featured-image-preview" src="" style="max-width: 200px; display: none;" />
             </div>
             <input type="hidden" id="category-featured-image" name="category_featured_image" value="" />
+            <?php wp_nonce_field(self::NONCE_SAVE, self::NONCE_SAVE_FIELD, false); ?>
             <p>
                 <button type="button" class="button" id="category-featured-image-upload">
                     <?php esc_html_e('Select Image', 'spoko-headless-rest-api'); ?>
@@ -253,7 +274,6 @@ class CategoryFeaturedImage
             <p class="description"><?php esc_html_e('Featured image for this category, displayed in REST API.', 'spoko-headless-rest-api'); ?></p>
         </div>
         <?php
-        $this->outputScript();
     }
 
     /**
@@ -278,6 +298,7 @@ class CategoryFeaturedImage
                        id="category-featured-image"
                        name="category_featured_image"
                        value="<?php echo esc_attr($imageId); ?>" />
+                <?php wp_nonce_field(self::NONCE_SAVE, self::NONCE_SAVE_FIELD, false); ?>
                 <p>
                     <button type="button" class="button" id="category-featured-image-upload">
                         <?php esc_html_e('Select Image', 'spoko-headless-rest-api'); ?>
@@ -293,19 +314,22 @@ class CategoryFeaturedImage
             </td>
         </tr>
         <?php
-        $this->outputScript();
     }
 
     /**
-     * Save the featured image field and sync to translations
+     * Save the featured image field (from the category form only) and sync to translations
      */
     public function saveField(int $termId): void
     {
-        if (!isset($_POST['category_featured_image'])) {
+        if (
+            !isset($_POST['category_featured_image'], $_POST[self::NONCE_SAVE_FIELD])
+            || !wp_verify_nonce(sanitize_key(wp_unslash($_POST[self::NONCE_SAVE_FIELD])), self::NONCE_SAVE)
+            || !current_user_can('edit_term', $termId)
+        ) {
             return;
         }
 
-        $imageId = sanitize_text_field($_POST['category_featured_image']);
+        $imageId = absint(wp_unslash($_POST['category_featured_image']));
 
         if (empty($imageId)) {
             delete_term_meta($termId, self::META_KEY);
@@ -378,6 +402,17 @@ class CategoryFeaturedImage
         }
 
         wp_enqueue_media();
+        wp_enqueue_script(
+            'spoko-category-featured-image',
+            Plugin::assetUrl('js/category-featured-image.js'),
+            ['jquery'],
+            Plugin::VERSION,
+            true
+        );
+        wp_localize_script('spoko-category-featured-image', 'spokoCategoryFeaturedImage', [
+            'title' => __('Select Category Image', 'spoko-headless-rest-api'),
+            'button' => __('Use this image', 'spoko-headless-rest-api'),
+        ]);
     }
 
     /**
@@ -416,60 +451,5 @@ class CategoryFeaturedImage
         }
 
         return '—';
-    }
-
-    /**
-     * Output the JavaScript for media uploader
-     */
-    private function outputScript(): void
-    {
-        ?>
-        <script>
-        jQuery(document).ready(function($) {
-            var frame;
-            var $imageInput = $('#category-featured-image');
-            var $imagePreview = $('#category-featured-image-preview');
-            var $uploadButton = $('#category-featured-image-upload');
-            var $removeButton = $('#category-featured-image-remove');
-
-            $uploadButton.on('click', function(e) {
-                e.preventDefault();
-
-                if (frame) {
-                    frame.open();
-                    return;
-                }
-
-                frame = wp.media({
-                    title: '<?php esc_html_e('Select Category Image', 'spoko-headless-rest-api'); ?>',
-                    button: {
-                        text: '<?php esc_html_e('Use this image', 'spoko-headless-rest-api'); ?>'
-                    },
-                    multiple: false
-                });
-
-                frame.on('select', function() {
-                    var attachment = frame.state().get('selection').first().toJSON();
-                    var thumbnailUrl = attachment.sizes && attachment.sizes.thumbnail
-                        ? attachment.sizes.thumbnail.url
-                        : attachment.url;
-
-                    $imageInput.val(attachment.id);
-                    $imagePreview.attr('src', thumbnailUrl).show();
-                    $removeButton.show();
-                });
-
-                frame.open();
-            });
-
-            $removeButton.on('click', function(e) {
-                e.preventDefault();
-                $imageInput.val('');
-                $imagePreview.attr('src', '').hide();
-                $removeButton.hide();
-            });
-        });
-        </script>
-        <?php
     }
 }

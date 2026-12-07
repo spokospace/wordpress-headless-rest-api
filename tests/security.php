@@ -9,7 +9,10 @@
 declare(strict_types=1);
 
 namespace {
+    const ABSPATH = __DIR__ . '/';
+    const MINUTE_IN_SECONDS = 60;
     const HOUR_IN_SECONDS = 3600;
+    const WEEK_IN_SECONDS = 604800;
 
     // State the stubs read; each test sets what it needs.
     $GLOBALS['options'] = [];
@@ -23,6 +26,7 @@ namespace {
     function current_user_can($cap) { return in_array($cap, $GLOBALS['can'], true); }
     function wp_cache_get($key, $group = '') { return $GLOBALS['cache'][$key] ?? false; }
     function wp_cache_set($key, $value, $group = '', $expire = 0) { $GLOBALS['cache'][$key] = $value; return true; }
+    function wp_cache_add($key, $value, $group = '', $expire = 0) { return wp_cache_get($key) === false && wp_cache_set($key, $value); }
     function get_post($id) { return $GLOBALS['posts'][$id] ?? null; }
     function get_post_status($post) {
         $post = is_object($post) ? $post : ($GLOBALS['posts'][$post] ?? null);
@@ -55,7 +59,7 @@ namespace {
     class WP_Error {}
 
     $src = dirname(__DIR__) . '/src';
-    foreach (['Services/ErrorLogger', 'Services/TranslationCache', 'Services/GA4Client', 'Features/PostFields',
+    foreach (['Services/ErrorLogger', 'Services/CacheVersion', 'Services/TranslationCache', 'Services/GA4Client', 'Features/PostFields',
         'Features/MenusEndpoint', 'Features/GA4PopularPosts', 'Features/HeadlessMode'] as $file) {
         require "$src/$file.php";
     }

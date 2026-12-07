@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+defined('ABSPATH') || exit;
+
+use Spoko\EnhancedRestAPI\Core\Plugin;
 use Spoko\EnhancedRestAPI\Services\ErrorLogger;
 
 class HeadlessMode
@@ -128,8 +131,35 @@ class HeadlessMode
      */
     private function redirect(string $url): void
     {
-        wp_redirect($url, 301, 'Spoko Headless REST API');
+        $safeUrl = self::validateRedirectUrl($url);
+
+        // Never let wp_safe_redirect() fall back to wp-admin: a 301 there would be cached by
+        // every visitor's browser. Show the notice instead.
+        if ($safeUrl === null) {
+            $this->logger->logError('Headless Mode: redirect URL rejected', ['url' => $url]);
+            $this->showHeadlessMessage();
+            exit;
+        }
+
+        // Validated just above by wp_validate_redirect(), with the frontend's host allowed.
+        wp_redirect($safeUrl, 301, 'Spoko Headless REST API'); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
         exit;
+    }
+
+    /**
+     * The URL from buildRedirectUrl() as wp_validate_redirect() returns it, with the URL's own host
+     * (the configured frontend's, rebuilt by buildRedirectUrl()) allowed; null when it is rejected.
+     */
+    public static function validateRedirectUrl(string $url): ?string
+    {
+        $host = (string) wp_parse_url($url, PHP_URL_HOST);
+        $allowHost = static fn(array $hosts): array => array_merge($hosts, [$host]);
+
+        add_filter('allowed_redirect_hosts', $allowHost);
+        $safeUrl = wp_validate_redirect($url);
+        remove_filter('allowed_redirect_hosts', $allowHost);
+
+        return $safeUrl === '' ? null : $safeUrl;
     }
 
     /**
@@ -139,8 +169,12 @@ class HeadlessMode
     {
         $site_name = get_bloginfo('name');
 
-        header('HTTP/1.1 200 OK');
+        status_header(200);
         header('Content-Type: text/html; charset=utf-8');
+
+        // This page is sent on parse_request, before any theme or wp_head() could print enqueued
+        // styles, so its stylesheet is registered and printed here directly.
+        wp_register_style('spoko-headless-notice', Plugin::assetUrl('css/headless-notice.css'), [], Plugin::VERSION);
 
         echo '<!DOCTYPE html>
 <html lang="en">
@@ -148,52 +182,9 @@ class HeadlessMode
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>' . esc_html($site_name) . ' - Headless Mode</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
-            background: #f0f0f1;
-            color: #3c434a;
-            margin: 0;
-            padding: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-        }
-        .container {
-            background: white;
-            padding: 40px;
-            border-radius: 8px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-            max-width: 500px;
-            text-align: center;
-        }
-        h1 {
-            margin: 0 0 20px;
-            font-size: 24px;
-            font-weight: 600;
-            color: #1d2327;
-        }
-        p {
-            margin: 0 0 15px;
-            line-height: 1.6;
-        }
-        .code {
-            background: #f0f0f1;
-            padding: 2px 6px;
-            border-radius: 3px;
-            font-family: Consolas, Monaco, monospace;
-            font-size: 13px;
-        }
-        .info {
-            margin-top: 30px;
-            padding-top: 20px;
-            border-top: 1px solid #dcdcde;
-            font-size: 14px;
-            color: #646970;
-        }
-    </style>
-</head>
+';
+        wp_print_styles('spoko-headless-notice');
+        echo '</head>
 <body>
     <div class="container">
         <h1>' . esc_html($site_name) . '</h1>

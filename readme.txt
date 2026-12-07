@@ -1,9 +1,9 @@
 === Spoko Headless REST API ===
 Contributors: spoko
 Tags: rest-api, headless, cms, api, polylang, multilingual, astro, nextjs
-Requires at least: 5.0
-Tested up to: 6.9
-Requires PHP: 8.3
+Requires at least: 6.3
+Tested up to: 7.1
+Requires PHP: 8.1
 Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -158,6 +158,16 @@ No, the plugin is optimized for performance and only adds minimal processing to 
 * Security: GA4 Service Account credentials can come from the `SPOKO_REST_GA4_CREDENTIALS` constant in wp-config.php (the JSON itself, or the path to a JSON file outside the web root); the key saved on the settings page is used only when the constant is not defined
 * Security: Headless Mode rebuilds the redirect on the configured frontend origin and base path, keeps the request path, sends visitors to the frontend's base URL when the path contains dot segments, backslashes, control or encoded slash/dot characters, and redirects through `wp_redirect()`. A frontend URL that is not an absolute http(s) URL now shows the Headless Mode notice instead of redirecting
 * Fixed: `author_data.url` is the relative author archive link, as documented (it returned the profile website with its host stripped)
+* Changed: requires PHP 8.1 (was 8.3) and WordPress 6.3 (was 5.0); tested up to 7.1
+* Changed: deactivating the plugin keeps its settings (it used to reset Related Posts to on). Deleting the plugin removes its `spoko_rest_*` settings, the GA4 key included; category images, term order and formatted headlines stay
+* Changed: saving a post no longer flushes the whole object cache. The plugin's own cache entries (`translations_data`, the popular posts list) are versioned instead: they are rebuilt after a post is saved (status change, trash and restore included), deleted or linked as a translation, after a featured image is set or removed (also without a post save) or an image's alt text or sizes change, and after a term or attachment changes (category counts included). A changed plugin setting, permalink, front page or Polylang setting and the "Clear cache" button make them stale too. The GA4 pageviews themselves stay cached for the configured hours. Changes made straight in the database, past the WordPress API, show after the cache expires (an hour for `translations_data`)
+* Fixed: on a WordPress without the `wp_terms.term_order` column (core has none; term-ordering plugins add it), categories and tags no longer fail with an SQL error. There `orderby=term_order` is rejected with `400 rest_invalid_param`. The column check is stored, redone once a day and after a plugin is activated, deactivated or deleted (on every site of a network for a network-wide change)
+* Fixed: the `term_order` field returns the order categories and tags are sorted by (the `wp_terms.term_order` column). With Polylang active it returned the `term_order` term meta (usually 0) instead; that meta is now used only when the column is missing. The field reads the cached term instead of one query per term
+* Fixed: Headless Mode shows its notice instead of redirecting visitors to wp-admin when WordPress rejects the frontend URL. The settings page no longer replaces an unusable frontend URL with an empty one while reporting success: it keeps the previous URL and shows an error
+* Fixed: a failed or empty GA4 report is asked again after 5 minutes, not on every request
+* Security: the popular posts list, cached for every reader, shows an empty excerpt for a password-protected post (as core REST does); before, the first reader's password cookie decided what everyone saw
+* Fixed: the settings page styles load only on that page (they widened `.card` on every admin screen), and every script and style is enqueued instead of printed inline
+* Security: the category image and term headline fields save only with their own nonce; the "check again" link for unsynced category images needs one too. Form input is unslashed and sanitized, admin output escaped
 
 = 1.2.0 =
 * Added: MCP Abilities feature &mdash; nineteen Abilities API endpoints (read/list, posts/pages/terms CRUD with Rank Math SEO + featured images, Polylang translation pairing, post translation with media duplication, attachment rewire, and internal-linking helpers list/suggest/apply) for headless content workflows

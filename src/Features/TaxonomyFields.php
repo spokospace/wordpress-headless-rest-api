@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Spoko\EnhancedRestAPI\Features;
 
+defined('ABSPATH') || exit;
+
 use Spoko\EnhancedRestAPI\Services\{ErrorLogger, TranslationCache};
 
 class TaxonomyFields
@@ -37,11 +39,6 @@ class TaxonomyFields
         register_rest_field($taxonomy, 'translations_data', [
             'get_callback' => [$this, 'getTranslationsData'],
             'schema' => ['description' => 'Translation details', 'type' => 'object']
-        ]);
-
-        register_rest_field($taxonomy, 'term_order', [
-            'get_callback' => [$this, 'getTermOrder'],
-            'schema' => ['description' => 'Term display order', 'type' => 'integer']
         ]);
 
         // Register featured image field for categories
@@ -97,19 +94,6 @@ class TaxonomyFields
                 return null;
             }
         });
-    }
-
-    public function getTermOrder(array $term): int
-    {
-        try {
-            return (int) get_term_meta($term['id'], 'term_order', true) ?: 0;
-        } catch (\Exception $e) {
-            $this->logger->logError('Error getting term order', [
-                'term_id' => $term['id'],
-                'error' => $e->getMessage()
-            ]);
-            return 0;
-        }
     }
 
     public function ensureTranslationsData($response, $term, $request): \WP_REST_Response
