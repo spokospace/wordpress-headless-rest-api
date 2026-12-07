@@ -263,7 +263,7 @@ class AdminInterface
         if (isset($_POST['clear_cache']) && check_admin_referer(self::NONCE_CACHE)) {
             $this->cache->clear();
             update_option('spoko_rest_cache_last_clear', current_time('mysql'));
-            return [__('Cache cleared successfully!', 'spoko-headless-rest-api'), false];
+            return [__('Cache cleared.', 'spoko-headless-rest-api'), false];
         }
 
         if (isset($_POST['sync_category_images']) && check_admin_referer(self::NONCE_CATEGORY_IMAGES)) {
@@ -336,6 +336,14 @@ class AdminInterface
             : 'M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM9 6h2v2H9V6Zm0 3.5h2V14H9V9.5Z';
 
         echo '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="' . esc_attr($path) . '"/></svg>';
+    }
+
+    /**
+     * A stored local MySQL date in the site's date and time format.
+     */
+    private static function localDate(string $mysql): string
+    {
+        return (string) mysql2date(get_option('date_format') . ' ' . get_option('time_format'), $mysql);
     }
 
     /**
@@ -494,7 +502,7 @@ class AdminInterface
             $stats['using_redis'] ? 'Redis' : __('Object cache', 'spoko-headless-rest-api'),
             $stats['last_cleared']
                 /* translators: %s: date and time the cache was last cleared */
-                ? sprintf(__('Last cleared %s.', 'spoko-headless-rest-api'), $stats['last_cleared'])
+                ? sprintf(__('Last cleared %s.', 'spoko-headless-rest-api'), self::localDate((string) $stats['last_cleared']))
                 : __('Never cleared by hand.', 'spoko-headless-rest-api'),
             '',
         ];
@@ -570,40 +578,51 @@ class AdminInterface
                     <p class="lede"><?php esc_html_e('Routes and fields the plugin adds for a headless frontend.', 'spoko-headless-rest-api'); ?></p>
                 </div>
                 <?php
-                self::checkRow('spoko_rest_related_posts_enabled', true, __('Related Posts', 'spoko-headless-rest-api'),
-                    __('Enable Related Posts endpoint', 'spoko-headless-rest-api'), self::routeCode('posts/{post_id}/related'));
-                self::checkRow('spoko_rest_toc_enabled', true, __('Table of Contents', 'spoko-headless-rest-api'),
-                    __('Enable Table of Contents endpoint', 'spoko-headless-rest-api'),
-                    self::routeCode('posts/{post_id}/toc') . '<br>' . self::routeCode('pages/{post_id}/toc'));
-                self::checkRow('spoko_rest_page_excerpt_enabled', true, __('Page Excerpts', 'spoko-headless-rest-api'),
-                    __('Enable excerpts for pages', 'spoko-headless-rest-api'),
-                    esc_html__('Adds excerpt support for pages in admin panel and REST API', 'spoko-headless-rest-api'));
+                self::checkRow('spoko_rest_related_posts_enabled', true, __('Related posts', 'spoko-headless-rest-api'),
+                    __('Serve related posts', 'spoko-headless-rest-api'),
+                    esc_html__('Posts that share tags or categories with the given post.', 'spoko-headless-rest-api') . '<br>'
+                    . self::routeCode('posts/{post_id}/related'));
+                self::checkRow('spoko_rest_toc_enabled', true, __('Table of contents', 'spoko-headless-rest-api'),
+                    __('Serve a table of contents', 'spoko-headless-rest-api'),
+                    esc_html__('Built from the headings of a post or page.', 'spoko-headless-rest-api') . '<br>'
+                    . self::routeCode('posts/{post_id}/toc') . '<br>' . self::routeCode('pages/{post_id}/toc'));
+                self::checkRow('spoko_rest_page_excerpt_enabled', true, __('Page excerpts', 'spoko-headless-rest-api'),
+                    __('Give pages an excerpt', 'spoko-headless-rest-api'),
+                    esc_html__('Pages get the Excerpt box in the editor, and the excerpt in the REST API.', 'spoko-headless-rest-api'));
                 self::checkRow('spoko_rest_relative_urls_enabled', true, __('Relative URLs', 'spoko-headless-rest-api'),
-                    __('Convert URLs to relative format', 'spoko-headless-rest-api'),
-                    esc_html__('Make all URLs relative instead of absolute in taxonomy responses', 'spoko-headless-rest-api'));
-                self::checkRow('spoko_rest_post_counters_enabled', true, __('Post Counters', 'spoko-headless-rest-api'),
-                    __('Enable recursive post counting for categories', 'spoko-headless-rest-api'),
+                    __('Leave the domain out of links', 'spoko-headless-rest-api'),
+                    sprintf(
+                        /* translators: 1: a relative category link, 2: the same link with the domain */
+                        esc_html__('Category and tag links, and links to the REST API, become paths: %1$s instead of %2$s.', 'spoko-headless-rest-api'),
+                        '<code>/category/news/</code>',
+                        '<code>' . esc_html(home_url('/category/news/')) . '</code>'
+                    ));
+                self::checkRow('spoko_rest_post_counters_enabled', true, __('Post counts', 'spoko-headless-rest-api'),
+                    __('Count posts in subcategories too', 'spoko-headless-rest-api'),
                     sprintf(
                         /* translators: %s: the REST field name total_count */
-                        esc_html__('Adds %s field to category responses with post count including all descendants', 'spoko-headless-rest-api'),
+                        esc_html__('Adds %s to categories: the posts in the category and in all its subcategories.', 'spoko-headless-rest-api'),
                         '<code>total_count</code>'
                     ));
                 ?>
             </section>
 
             <section class="card" aria-labelledby="spoko-rest-comments">
-                <div class="card-head"><h2 id="spoko-rest-comments"><?php esc_html_e('Comments', 'spoko-headless-rest-api'); ?></h2></div>
+                <div class="card-head">
+                    <h2 id="spoko-rest-comments"><?php esc_html_e('Comments', 'spoko-headless-rest-api'); ?></h2>
+                    <p class="lede"><?php esc_html_e('For a frontend that posts comments to the REST API.', 'spoko-headless-rest-api'); ?></p>
+                </div>
                 <?php
-                self::checkRow('spoko_rest_anonymous_comments_enabled', false, __('Anonymous Comments', 'spoko-headless-rest-api'),
-                    __('Allow anonymous comments via REST API', 'spoko-headless-rest-api'),
-                    esc_html__('Enable posting comments without authentication through the REST API', 'spoko-headless-rest-api'));
-                self::checkRow('spoko_rest_comment_notifications_enabled', false, __('Comment Notifications', 'spoko-headless-rest-api'),
-                    __('Email notifications for new comments', 'spoko-headless-rest-api'),
-                    esc_html__('Send email notifications to moderators when comments are created via REST API', 'spoko-headless-rest-api'));
+                self::checkRow('spoko_rest_anonymous_comments_enabled', false, __('Comments without login', 'spoko-headless-rest-api'),
+                    __('Let visitors comment without logging in', 'spoko-headless-rest-api'),
+                    esc_html__('Anyone can then post a comment through the REST API. New comments follow the moderation rules in Settings → Discussion.', 'spoko-headless-rest-api'));
+                self::checkRow('spoko_rest_comment_notifications_enabled', false, __('Email notifications', 'spoko-headless-rest-api'),
+                    __('Email about comments posted through the REST API', 'spoko-headless-rest-api'),
+                    esc_html__('The post author hears about an approved comment, the moderators about one that waits for approval.', 'spoko-headless-rest-api'));
                 ?>
             </section>
         <?php
-        self::closeForm(__('Saves REST API and Comments together.', 'spoko-headless-rest-api'));
+        self::closeForm(__('Saves both cards on this tab.', 'spoko-headless-rest-api'));
     }
 
     private static function renderMenusTab(): void
@@ -613,9 +632,9 @@ class AdminInterface
         ?>
             <section class="card" aria-labelledby="spoko-rest-menus">
                 <div class="card-head">
-                    <h2 id="spoko-rest-menus"><?php esc_html_e('Navigation Menus', 'spoko-headless-rest-api'); ?></h2>
+                    <h2 id="spoko-rest-menus"><?php esc_html_e('Navigation menus', 'spoko-headless-rest-api'); ?></h2>
                     <p class="lede">
-                        <?php esc_html_e('Configure REST API endpoints for navigation menus. Select which WordPress menu should be served for each language.', 'spoko-headless-rest-api'); ?>
+                        <?php esc_html_e('Choose the WordPress menu the API serves for each language.', 'spoko-headless-rest-api'); ?>
                         <?php
                         if (function_exists('pll_languages_list')) {
                             esc_html_e('There is one row per Polylang language; a language added in Polylang gets its row here.', 'spoko-headless-rest-api');
@@ -627,8 +646,8 @@ class AdminInterface
                 </div>
 
                 <?php
-                self::checkRow('spoko_rest_menus_enabled', true, __('Menus Endpoint', 'spoko-headless-rest-api'),
-                    __('Enable navigation menus REST API', 'spoko-headless-rest-api'), self::routeCode('navbar/{lang}'));
+                self::checkRow('spoko_rest_menus_enabled', true, __('Menus endpoint', 'spoko-headless-rest-api'),
+                    __('Serve navigation menus', 'spoko-headless-rest-api'), self::routeCode('navbar/{lang}'));
 
                 foreach (MenusEndpoint::languageNames() as $lang => $name):
                     $id = 'spoko-rest-navbar-' . $lang;
@@ -648,7 +667,7 @@ class AdminInterface
                             <p class="desc" id="<?php echo esc_attr($id); ?>-desc"><?php
                                 self::printHtml(sprintf(
                                     /* translators: %s: REST route, e.g. https://example.com/wp-json/spoko/v1/navbar/en */
-                                    esc_html__('Menu served at %s', 'spoko-headless-rest-api'),
+                                    esc_html__('Served at %s', 'spoko-headless-rest-api'),
                                     self::routeCode('navbar/' . $lang)
                                 ));
                             ?></p>
@@ -657,49 +676,50 @@ class AdminInterface
                 <?php endforeach; ?>
 
                 <div class="setting">
-                    <h3><?php esc_html_e('Additional Endpoints', 'spoko-headless-rest-api'); ?></h3>
+                    <h3><?php esc_html_e('Other endpoints', 'spoko-headless-rest-api'); ?></h3>
                     <div class="setting-body">
                         <ul class="list">
-                            <li><?php self::printHtml(self::routeCode('menus')); ?> - <?php esc_html_e('List all menus', 'spoko-headless-rest-api'); ?></li>
-                            <li><?php self::printHtml(self::routeCode('menus/{slug}')); ?> - <?php esc_html_e('Get any menu by slug', 'spoko-headless-rest-api'); ?></li>
+                            <li><?php self::printHtml(self::routeCode('menus')); ?> – <?php esc_html_e('all menus', 'spoko-headless-rest-api'); ?></li>
+                            <li><?php self::printHtml(self::routeCode('menus/{slug}')); ?> – <?php esc_html_e('one menu, by its slug', 'spoko-headless-rest-api'); ?></li>
                         </ul>
                     </div>
                 </div>
             </section>
         <?php
-        self::closeForm(__('Saves the endpoint switch and every language row.', 'spoko-headless-rest-api'));
+        self::closeForm(__('Saves the switch and the menu of every language.', 'spoko-headless-rest-api'));
     }
 
     private static function renderHeadlessTab(): void
     {
+        $clientUrl = (string) get_option('spoko_rest_headless_client_url', '');
         self::openForm('spoko_rest_headless');
         ?>
             <section class="card" aria-labelledby="spoko-rest-headless">
                 <div class="card-head">
-                    <h2 id="spoko-rest-headless"><?php esc_html_e('Headless Mode', 'spoko-headless-rest-api'); ?></h2>
-                    <p class="lede"><?php esc_html_e('Configure headless WordPress mode. When enabled, the WordPress frontend is disabled and all visitors are redirected to your headless frontend application.', 'spoko-headless-rest-api'); ?></p>
+                    <h2 id="spoko-rest-headless"><?php esc_html_e('Headless mode', 'spoko-headless-rest-api'); ?></h2>
+                    <p class="lede"><?php esc_html_e('Sends visitors of the WordPress site to your frontend.', 'spoko-headless-rest-api'); ?></p>
                 </div>
 
                 <?php
                 self::checkRow('spoko_rest_headless_mode_enabled', false, __('Redirect', 'spoko-headless-rest-api'),
-                    __('Enable headless mode', 'spoko-headless-rest-api'),
-                    esc_html__('When enabled, visitors will be redirected to your headless frontend. Admins and editors can still access WordPress admin.', 'spoko-headless-rest-api'));
+                    __('Redirect visitors to the frontend', 'spoko-headless-rest-api'),
+                    esc_html__('Logged-in users who can edit posts (contributors and up) still see the WordPress site, for example to preview drafts.', 'spoko-headless-rest-api'));
                 ?>
 
                 <div class="setting">
-                    <h3><label for="spoko-rest-headless-client-url"><?php esc_html_e('Headless Frontend URL', 'spoko-headless-rest-api'); ?></label></h3>
+                    <h3><label for="spoko-rest-headless-client-url"><?php esc_html_e('Frontend URL', 'spoko-headless-rest-api'); ?></label></h3>
                     <div class="setting-body">
                         <input type="url" class="input" id="spoko-rest-headless-client-url" name="spoko_rest_headless_client_url"
-                            value="<?php echo esc_attr(get_option('spoko_rest_headless_client_url', '')); ?>"
+                            value="<?php echo esc_attr($clientUrl); ?>"
                             placeholder="https://example.com" aria-describedby="spoko-rest-headless-client-url-desc">
                         <p class="desc" id="spoko-rest-headless-client-url-desc">
-                            <?php esc_html_e('The URL of your headless frontend application. Visitors will be redirected here with a 301 permanent redirect.', 'spoko-headless-rest-api'); ?>
+                            <?php esc_html_e('Visitors are sent here with a permanent (301) redirect, and the path is kept:', 'spoko-headless-rest-api'); ?>
                             <?php
                             self::printHtml(sprintf(
                                 /* translators: 1: a request path, e.g. /blog/post-slug; 2: the same path on the frontend, e.g. https://example.com/blog/post-slug */
-                                esc_html__('URL paths are preserved (e.g., %1$s redirects to %2$s)', 'spoko-headless-rest-api'),
+                                esc_html__('%1$s goes to %2$s.', 'spoko-headless-rest-api'),
                                 '<code>/blog/post-slug</code>',
-                                '<code>https://example.com/blog/post-slug</code>'
+                                '<code>' . esc_html(($clientUrl ?: 'https://example.com') . '/blog/post-slug') . '</code>'
                             ));
                             ?>
                         </p>
@@ -707,24 +727,17 @@ class AdminInterface
                 </div>
 
                 <div class="setting">
-                    <h3><?php esc_html_e('What Still Works', 'spoko-headless-rest-api'); ?></h3>
+                    <h3><?php esc_html_e('Not redirected', 'spoko-headless-rest-api'); ?></h3>
                     <div class="setting-body">
-                        <p class="desc"><?php esc_html_e('When headless mode is enabled, these features continue to work normally:', 'spoko-headless-rest-api'); ?></p>
+                        <p class="desc"><?php esc_html_e('These keep working while the redirect is on:', 'spoko-headless-rest-api'); ?></p>
                         <ul class="list desc">
                             <li>
-                                <strong><?php esc_html_e('WordPress Admin', 'spoko-headless-rest-api'); ?></strong> -
-                                <?php
-                                self::printHtml(sprintf(
-                                    /* translators: %s: the capability edit_posts */
-                                    esc_html__('Accessible to users with %s capability', 'spoko-headless-rest-api'),
-                                    '<code>edit_posts</code>'
-                                ));
-                                ?>
+                                <strong><?php esc_html_e('WordPress admin', 'spoko-headless-rest-api'); ?></strong> – <?php esc_html_e('logging in and the dashboard', 'spoko-headless-rest-api'); ?>
                             </li>
-                            <li><strong><?php esc_html_e('REST API', 'spoko-headless-rest-api'); ?></strong> - <?php esc_html_e('All REST API endpoints remain accessible', 'spoko-headless-rest-api'); ?></li>
-                            <li><strong><?php esc_html_e('GraphQL', 'spoko-headless-rest-api'); ?></strong> - <?php esc_html_e('GraphQL endpoints continue to work', 'spoko-headless-rest-api'); ?></li>
-                            <li><strong><?php esc_html_e('WP-CLI', 'spoko-headless-rest-api'); ?></strong> - <?php esc_html_e('Command line access unaffected', 'spoko-headless-rest-api'); ?></li>
-                            <li><strong><?php esc_html_e('CRON Jobs', 'spoko-headless-rest-api'); ?></strong> - <?php esc_html_e('Scheduled tasks run normally', 'spoko-headless-rest-api'); ?></li>
+                            <li><strong><?php esc_html_e('REST API', 'spoko-headless-rest-api'); ?></strong> – <?php esc_html_e('every endpoint', 'spoko-headless-rest-api'); ?></li>
+                            <li><strong><?php esc_html_e('GraphQL', 'spoko-headless-rest-api'); ?></strong> – <?php esc_html_e('requests to WPGraphQL, when it is installed', 'spoko-headless-rest-api'); ?></li>
+                            <li><strong><?php esc_html_e('WP-CLI', 'spoko-headless-rest-api'); ?></strong> – <?php esc_html_e('commands run as before', 'spoko-headless-rest-api'); ?></li>
+                            <li><strong><?php esc_html_e('Cron', 'spoko-headless-rest-api'); ?></strong> – <?php esc_html_e('scheduled tasks run as before', 'spoko-headless-rest-api'); ?></li>
                         </ul>
                     </div>
                 </div>
@@ -748,29 +761,29 @@ class AdminInterface
         ?>
             <section class="card" aria-labelledby="spoko-rest-ga4">
                 <div class="card-head">
-                    <h2 id="spoko-rest-ga4"><?php esc_html_e('GA4 Popular Posts', 'spoko-headless-rest-api'); ?></h2>
-                    <p class="lede"><?php esc_html_e('Configure Google Analytics 4 integration to serve popular posts based on real pageview data. Requires a GA4 property with a Service Account that has Viewer access.', 'spoko-headless-rest-api'); ?></p>
+                    <h2 id="spoko-rest-ga4"><?php esc_html_e('Popular posts', 'spoko-headless-rest-api'); ?></h2>
+                    <p class="lede"><?php esc_html_e('The most viewed posts, by page views in Google Analytics 4. Needs a GA4 property and a Google Cloud service account with Viewer access to it.', 'spoko-headless-rest-api'); ?></p>
                 </div>
 
                 <?php
-                self::checkRow('spoko_rest_ga4_popular_enabled', false, __('Popular Posts', 'spoko-headless-rest-api'),
-                    __('Enable popular posts endpoint', 'spoko-headless-rest-api'), self::routeCode('posts/popular'));
+                self::checkRow('spoko_rest_ga4_popular_enabled', false, __('Endpoint', 'spoko-headless-rest-api'),
+                    __('Serve popular posts', 'spoko-headless-rest-api'), self::routeCode('posts/popular'));
                 ?>
 
                 <div class="setting">
-                    <h3><label for="spoko-rest-ga4-property-id"><?php esc_html_e('GA4 Property ID', 'spoko-headless-rest-api'); ?></label></h3>
+                    <h3><label for="spoko-rest-ga4-property-id"><?php esc_html_e('GA4 property ID', 'spoko-headless-rest-api'); ?></label></h3>
                     <div class="setting-body">
                         <input type="text" class="input" id="spoko-rest-ga4-property-id" name="spoko_rest_ga4_property_id"
                             value="<?php echo esc_attr(get_option('spoko_rest_ga4_property_id', '')); ?>"
                             placeholder="123456789" pattern="[0-9]+" inputmode="numeric"
-                            title="<?php esc_attr_e('Property ID should contain only numbers', 'spoko-headless-rest-api'); ?>"
+                            title="<?php esc_attr_e('Digits only', 'spoko-headless-rest-api'); ?>"
                             aria-describedby="spoko-rest-ga4-property-id-desc">
-                        <p class="desc" id="spoko-rest-ga4-property-id-desc"><?php esc_html_e('Find this in GA4: Admin → Property Settings → Property ID (numeric only, without "G-" prefix)', 'spoko-headless-rest-api'); ?></p>
+                        <p class="desc" id="spoko-rest-ga4-property-id-desc"><?php esc_html_e('In GA4: Admin → Property settings → Property ID. Digits only, not the G- measurement ID.', 'spoko-headless-rest-api'); ?></p>
                     </div>
                 </div>
 
                 <div class="setting">
-                    <h3><?php if (!$fromConfig): ?><label for="spoko-rest-ga4-credentials"><?php endif; ?><?php esc_html_e('Service Account Credentials', 'spoko-headless-rest-api'); ?><?php if (!$fromConfig): ?></label><?php endif; ?></h3>
+                    <h3><?php if (!$fromConfig): ?><label for="spoko-rest-ga4-credentials"><?php endif; ?><?php esc_html_e('Service account key', 'spoko-headless-rest-api'); ?><?php if (!$fromConfig): ?></label><?php endif; ?></h3>
                     <div class="setting-body">
                         <?php if (!$fromConfig): ?>
                             <textarea name="spoko_rest_ga4_credentials" id="spoko-rest-ga4-credentials" rows="6" class="input" autocomplete="off"
@@ -799,7 +812,7 @@ class AdminInterface
                                     <?php
                                     echo esc_html($fromConfig
                                         ? __('Any key saved on this page is ignored while the constant is defined.', 'spoko-headless-rest-api')
-                                        : __('Leave empty to keep existing credentials, or paste new JSON to replace.', 'spoko-headless-rest-api'));
+                                        : __('Leave empty to keep this key, or paste a new JSON key to replace it.', 'spoko-headless-rest-api'));
                                     ?>
                                 </p>
                             </div>
@@ -824,12 +837,12 @@ class AdminInterface
                 </div>
 
                 <div class="setting">
-                    <h3><label for="spoko-rest-ga4-cache-hours"><?php esc_html_e('Cache Duration', 'spoko-headless-rest-api'); ?></label></h3>
+                    <h3><label for="spoko-rest-ga4-cache-hours"><?php esc_html_e('Keep results for', 'spoko-headless-rest-api'); ?></label></h3>
                     <div class="setting-body">
                         <input type="number" class="input short" id="spoko-rest-ga4-cache-hours" name="spoko_rest_ga4_cache_hours"
                             value="<?php echo esc_attr(get_option('spoko_rest_ga4_cache_hours', '6')); ?>"
                             min="1" max="24" aria-describedby="spoko-rest-ga4-cache-hours-desc"><?php esc_html_e('hours', 'spoko-headless-rest-api'); ?>
-                        <p class="desc" id="spoko-rest-ga4-cache-hours-desc"><?php esc_html_e('How long to cache GA4 data (1-24 hours). Longer = fewer API calls, but less fresh data.', 'spoko-headless-rest-api'); ?></p>
+                        <p class="desc" id="spoko-rest-ga4-cache-hours-desc"><?php esc_html_e('1 to 24 hours. Longer means fewer calls to Google, but older numbers.', 'spoko-headless-rest-api'); ?></p>
                     </div>
                 </div>
             </section>
@@ -846,30 +859,30 @@ class AdminInterface
                                     . esc_html__('Google Cloud Console → Service Accounts', 'spoko-headless-rest-api') . '</a>'
                             ));
                         ?></li>
-                        <li><?php esc_html_e('Create a new Service Account (or use existing)', 'spoko-headless-rest-api'); ?></li>
-                        <li><?php esc_html_e('Create a JSON key and download it', 'spoko-headless-rest-api'); ?></li>
-                        <li><?php esc_html_e('In GA4 Admin, add the service account email as a Viewer', 'spoko-headless-rest-api'); ?></li>
+                        <li><?php esc_html_e('Create a service account, or pick one you have.', 'spoko-headless-rest-api'); ?></li>
+                        <li><?php esc_html_e('Create a JSON key for it and download the file.', 'spoko-headless-rest-api'); ?></li>
+                        <li><?php esc_html_e('In GA4 Admin → Property access management, add the service account email as a Viewer.', 'spoko-headless-rest-api'); ?></li>
                         <li>
-                            <?php esc_html_e('Paste the entire JSON contents above, or (recommended, keeps the private key out of the database) add to wp-config.php:', 'spoko-headless-rest-api'); ?><br>
+                            <?php esc_html_e('Paste the whole file above, or, better, since it keeps the private key out of the database, add this to wp-config.php:', 'spoko-headless-rest-api'); ?><br>
                             <code>define('SPOKO_REST_GA4_CREDENTIALS', '/path/outside/web-root/ga4-service-account.json');</code><br>
                             <?php esc_html_e('The constant can also hold the JSON itself.', 'spoko-headless-rest-api'); ?>
                         </li>
                     </ol>
                 </div>
                 <div class="setting">
-                    <h3><?php esc_html_e('API Parameters', 'spoko-headless-rest-api'); ?></h3>
+                    <h3><?php esc_html_e('Query parameters', 'spoko-headless-rest-api'); ?></h3>
                     <div class="setting-body">
-                        <p class="desc"><?php esc_html_e('The endpoint accepts the following query parameters:', 'spoko-headless-rest-api'); ?></p>
+                        <p class="desc"><?php esc_html_e('The endpoint accepts:', 'spoko-headless-rest-api'); ?></p>
                         <ul class="list desc">
-                            <li><code>?limit=12</code> - <?php esc_html_e('Number of posts (1-50, default: 12)', 'spoko-headless-rest-api'); ?></li>
-                            <li><code>?period=30d</code> - <?php esc_html_e('Time range: 7d, 14d, 30d, 90d', 'spoko-headless-rest-api'); ?></li>
-                            <li><code>?lang=en</code> - <?php esc_html_e('Filter by language (requires Polylang)', 'spoko-headless-rest-api'); ?></li>
+                            <li><code>?limit=12</code> – <?php esc_html_e('how many posts, 1 to 50 (default 12)', 'spoko-headless-rest-api'); ?></li>
+                            <li><code>?period=30d</code> – <?php esc_html_e('time range: 7d, 14d, 30d or 90d', 'spoko-headless-rest-api'); ?></li>
+                            <li><code>?lang=en</code> – <?php esc_html_e('one language only (needs Polylang)', 'spoko-headless-rest-api'); ?></li>
                         </ul>
                     </div>
                 </div>
             </section>
         <?php
-        self::closeForm(__('A key field left empty keeps the saved key.', 'spoko-headless-rest-api'));
+        self::closeForm(__('An empty key field keeps the saved key.', 'spoko-headless-rest-api'));
     }
 
     private static function renderHeadlinesTab(): void
@@ -884,12 +897,12 @@ class AdminInterface
         ?>
             <section class="card" aria-labelledby="spoko-rest-headlines">
                 <div class="card-head">
-                    <h2 id="spoko-rest-headlines"><?php esc_html_e('Formatted Headlines', 'spoko-headless-rest-api'); ?></h2>
-                    <p class="lede"><?php esc_html_e('Configure where formatted headlines should appear in your posts, pages and categories.', 'spoko-headless-rest-api'); ?></p>
+                    <h2 id="spoko-rest-headlines"><?php esc_html_e('Formatted headlines', 'spoko-headless-rest-api'); ?></h2>
+                    <p class="lede"><?php esc_html_e('A second headline with a little HTML, for the hero section of the frontend. It is a field in the editor, and formatted_headline in the REST API.', 'spoko-headless-rest-api'); ?></p>
                 </div>
 
                 <div class="setting" role="group" aria-labelledby="spoko-rest-headlines-for">
-                    <h3 id="spoko-rest-headlines-for"><?php esc_html_e('Enable For', 'spoko-headless-rest-api'); ?></h3>
+                    <h3 id="spoko-rest-headlines-for"><?php esc_html_e('Show the field on', 'spoko-headless-rest-api'); ?></h3>
                     <div class="setting-body">
                         <?php foreach ($types as $option => $label): ?>
                             <label class="check">
@@ -901,10 +914,10 @@ class AdminInterface
                 </div>
 
                 <div class="setting">
-                    <h3><?php esc_html_e('Allowed HTML Tags', 'spoko-headless-rest-api'); ?></h3>
+                    <h3><?php esc_html_e('Allowed HTML tags', 'spoko-headless-rest-api'); ?></h3>
                     <div class="setting-body">
                         <code>b, strong, br, span, sub, sup, small, em, i, mark, nobr</code>
-                        <p class="desc"><?php esc_html_e('These tags can be used in formatted headlines with CSS classes.', 'spoko-headless-rest-api'); ?></p>
+                        <p class="desc"><?php esc_html_e('Other tags are removed when the headline is saved. A class attribute is kept, for styling on the frontend.', 'spoko-headless-rest-api'); ?></p>
                     </div>
                 </div>
             </section>
@@ -917,21 +930,21 @@ class AdminInterface
      */
     private static function renderCacheTab(array $stats): void
     {
-        $rows = [__('Cache Type', 'spoko-headless-rest-api') => $stats['using_redis'] ? 'Redis' : __('Object Cache', 'spoko-headless-rest-api')];
+        $rows = [__('Storage', 'spoko-headless-rest-api') => $stats['using_redis'] ? 'Redis' : __('Object cache', 'spoko-headless-rest-api')];
         if ($stats['using_redis']) {
-            $rows[__('Redis Version', 'spoko-headless-rest-api')] = (string) $stats['redis_version'];
-            $rows[__('Memory Used', 'spoko-headless-rest-api')] = (string) $stats['redis_memory_used'];
-            $rows[__('Cache Hits', 'spoko-headless-rest-api')] = number_format_i18n((float) $stats['redis_hits']);
-            $rows[__('Cache Misses', 'spoko-headless-rest-api')] = number_format_i18n((float) $stats['redis_misses']);
+            $rows[__('Redis version', 'spoko-headless-rest-api')] = (string) $stats['redis_version'];
+            $rows[__('Memory used', 'spoko-headless-rest-api')] = (string) $stats['redis_memory_used'];
+            $rows[__('Hits', 'spoko-headless-rest-api')] = number_format_i18n((float) $stats['redis_hits']);
+            $rows[__('Misses', 'spoko-headless-rest-api')] = number_format_i18n((float) $stats['redis_misses']);
         }
-        $rows[__('Cache Group', 'spoko-headless-rest-api')] = (string) $stats['group'];
-        $rows[__('Cache Lifetime', 'spoko-headless-rest-api')] = (string) $stats['expire_time'];
-        $rows[__('Last Cleared', 'spoko-headless-rest-api')] = $stats['last_cleared'] ? (string) $stats['last_cleared'] : __('Never', 'spoko-headless-rest-api');
+        $rows[__('Cache group', 'spoko-headless-rest-api')] = (string) $stats['group'];
+        $rows[__('Entries live for', 'spoko-headless-rest-api')] = human_time_diff(0, $stats['expire_seconds']);
+        $rows[__('Last cleared', 'spoko-headless-rest-api')] = $stats['last_cleared'] ? self::localDate((string) $stats['last_cleared']) : __('Never', 'spoko-headless-rest-api');
         ?>
         <div class="panel">
             <section class="card" aria-labelledby="spoko-rest-cache">
                 <div class="card-head">
-                    <h2 id="spoko-rest-cache"><?php esc_html_e('Cache Statistics', 'spoko-headless-rest-api'); ?></h2>
+                    <h2 id="spoko-rest-cache"><?php esc_html_e('Cache', 'spoko-headless-rest-api'); ?></h2>
                 </div>
                 <?php foreach ($rows as $label => $value): ?>
                     <div class="setting">
@@ -940,14 +953,14 @@ class AdminInterface
                     </div>
                 <?php endforeach; ?>
                 <div class="setting">
-                    <h3><?php esc_html_e('Cache Management', 'spoko-headless-rest-api'); ?></h3>
+                    <h3><?php esc_html_e('Clear', 'spoko-headless-rest-api'); ?></h3>
                     <div class="setting-body">
                         <form method="post">
                             <?php wp_nonce_field(self::NONCE_CACHE); ?>
                             <input type="hidden" name="clear_cache" value="1">
-                            <?php submit_button(__('Clear Cache', 'spoko-headless-rest-api'), 'secondary', 'clear_cache', false); ?>
+                            <?php submit_button(__('Clear cache', 'spoko-headless-rest-api'), 'secondary', 'clear_cache', false); ?>
                         </form>
-                        <p class="desc"><?php esc_html_e('Clear the REST API translations cache to force fresh data to be loaded.', 'spoko-headless-rest-api'); ?></p>
+                        <p class="desc"><?php esc_html_e('Drops the cached translation data and popular posts. The next requests build them again.', 'spoko-headless-rest-api'); ?></p>
                     </div>
                 </div>
             </section>
@@ -955,17 +968,17 @@ class AdminInterface
             <?php if (function_exists('pll_get_term_translations')): ?>
                 <section class="card" aria-labelledby="spoko-rest-category-images">
                     <div class="card-head">
-                        <h2 id="spoko-rest-category-images"><?php esc_html_e('Category Featured Images', 'spoko-headless-rest-api'); ?></h2>
-                        <p class="lede"><?php esc_html_e('Sync featured images across all category translations. When you add an image to a category, it should automatically sync to all language versions. Use this button to manually sync existing images.', 'spoko-headless-rest-api'); ?></p>
+                        <h2 id="spoko-rest-category-images"><?php esc_html_e('Category images', 'spoko-headless-rest-api'); ?></h2>
+                        <p class="lede"><?php esc_html_e('When you save a category, its image is copied to the category\'s translations. This copies the images of categories saved before that.', 'spoko-headless-rest-api'); ?></p>
                     </div>
                     <div class="card-body">
                         <form method="post">
                             <?php wp_nonce_field(self::NONCE_CATEGORY_IMAGES); ?>
                             <input type="hidden" name="sync_category_images" value="1">
-                            <?php submit_button(__('Sync Category Images', 'spoko-headless-rest-api'), 'secondary', 'sync_category_images_btn', false); ?>
+                            <?php submit_button(__('Sync category images', 'spoko-headless-rest-api'), 'secondary', 'sync_category_images_btn', false); ?>
                         </form>
                         <p>
-                            <a href="<?php echo esc_url(CategoryFeaturedImage::forceSyncCheckUrl()); ?>"><?php esc_html_e('Check categories for unsynced images again', 'spoko-headless-rest-api'); ?></a>
+                            <a href="<?php echo esc_url(CategoryFeaturedImage::forceSyncCheckUrl()); ?>"><?php esc_html_e('Check for unsynced images on the Categories screen', 'spoko-headless-rest-api'); ?></a>
                         </p>
                     </div>
                 </section>
