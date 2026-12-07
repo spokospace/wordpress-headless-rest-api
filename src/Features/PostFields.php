@@ -74,10 +74,20 @@ class PostFields
         ]);
     }
 
+    /**
+     * Read from the post, not from the response's `author`: `_fields` leaves that out unless it
+     * asks for it (core keeps only `id`). Post types without author support have no `author` in
+     * core's response either: null, as before.
+     */
     public function getAuthorData(array $post): ?array
     {
         try {
-            $author_id = $post['author'];
+            $postObject = get_post($post['id']);
+            if (!$postObject || !post_type_supports($postObject->post_type, 'author')) {
+                return null;
+            }
+
+            $author_id = (int) $postObject->post_author;
             $author = get_userdata($author_id);
 
             if (!$author) {

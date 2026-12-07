@@ -47,6 +47,7 @@ namespace {
     function get_userdata($id) {
         return (object) ['display_name' => 'Jan', 'user_nicename' => 'jan', 'description' => '', 'user_url' => 'https://jan.example/me'];
     }
+    function post_type_supports($type, $feature) { return true; }
     function get_avatar_url($id) { return 'https://avatar.example/jan'; }
     function get_author_posts_url($id, $nicename = '') { return 'https://blog.example/author/' . $nicename . '/'; }
     function wp_get_nav_menus() { return $GLOBALS['menus']; }
@@ -76,7 +77,7 @@ namespace {
     {
         return $GLOBALS['posts'][$id] = (object) [
             'ID' => $id, 'post_status' => $status, 'post_name' => $slug, 'post_title' => ucfirst($slug),
-            'post_excerpt' => "Excerpt of $slug", 'post_password' => $password, 'post_parent' => $parent,
+            'post_excerpt' => "Excerpt of $slug", 'post_password' => $password, 'post_parent' => $parent, 'post_author' => '1', 'post_type' => 'post',
         ];
     }
 }
