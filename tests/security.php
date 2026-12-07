@@ -55,14 +55,29 @@ namespace {
     function _prime_post_caches($ids, $terms = true, $meta = true) {}
     function wp_parse_url($url) { return parse_url($url); }
     function register_rest_route($namespace, $route, $args) { $GLOBALS['routes'][$namespace . $route] = $args; }
+    // Like core: a published post of a public type.
+    function is_post_publicly_viewable($post) { return $post->post_status === 'publish' && in_array($post->post_type, ['post', 'page'], true); }
+    function wp_get_nav_menu_object($ref) {
+        foreach ($GLOBALS['menus'] as $menu) {
+            if ((string) $menu->term_id === (string) $ref || $menu->slug === $ref) {
+                return $menu;
+            }
+        }
+        return false;
+    }
 
-    class WP_REST_Request {}
+    class WP_REST_Request
+    {
+        public function __construct(private array $params = []) {}
+        public function get_param($key) { return $this->params[$key] ?? null; }
+    }
     class WP_REST_Response { public function __construct(public $data = null, public $status = 200) {} }
     class WP_Error {}
 
     $src = dirname(__DIR__) . '/src';
     foreach (['Services/ErrorLogger', 'Services/CacheVersion', 'Services/TranslationCache', 'Services/GA4Client', 'Features/PostFields',
-        'Features/MenusEndpoint', 'Features/GA4PopularPosts', 'Features/HeadlessMode'] as $file) {
+        'Features/MenusEndpoint', 'Features/GA4PopularPosts', 'Features/HeadlessMode', 'Helpers/PostAccess',
+        'Features/TableOfContents', 'Features/RelatedPosts'] as $file) {
         require "$src/$file.php";
     }
 
@@ -84,7 +99,8 @@ namespace {
 }
 
 namespace Spoko\EnhancedRestAPI\Tests {
-    use Spoko\EnhancedRestAPI\Features\{GA4PopularPosts, HeadlessMode, MenusEndpoint, PostFields};
+    use Spoko\EnhancedRestAPI\Features\{GA4PopularPosts, HeadlessMode, MenusEndpoint, PostFields, RelatedPosts, TableOfContents};
+    use Spoko\EnhancedRestAPI\Helpers\PostAccess;
     use Spoko\EnhancedRestAPI\Services\{ErrorLogger, GA4Client, TranslationCache};
 
     $logger = new ErrorLogger();
@@ -153,6 +169,19 @@ namespace Spoko\EnhancedRestAPI\Tests {
     $GLOBALS['can'] = ['edit_theme_options'];
     check('FR-002 a theme editor gets every menu', $slugs() === ['pl-menu', 'en-menu', 'internal']);
 
+    // Review round 1: one menu by slug or ID follows the same rule as the list.
+    $GLOBALS['options'] = ['spoko_rest_menus_navbar_pl' => 'pl-menu', 'spoko_rest_menus_navbar_en' => 'en-menu'];
+    $GLOBALS['can'] = [];
+    $one = fn(string $ref) => $endpoint->getMenu(new \WP_REST_Request(['slug' => $ref]));
+    check('review-1 a guest gets 404 for an unmapped menu by slug', $one('internal') instanceof \WP_Error);
+    check('review-1 a guest gets 404 for an unmapped menu by ID', $one('3') instanceof \WP_Error);
+    $guestMenus = new \ReflectionMethod(MenusEndpoint::class, 'guestMenus');
+    $isVisible = new \ReflectionMethod(MenusEndpoint::class, 'isVisible');
+    check('review-1 a guest may see a mapped menu', $isVisible->invoke(null, $GLOBALS['menus'][0], $guestMenus->invoke(null)) === true);
+    $GLOBALS['can'] = ['edit_theme_options'];
+    check('review-1 a theme editor may see an unmapped menu', $isVisible->invoke(null, $GLOBALS['menus'][2], $guestMenus->invoke(null)) === true);
+    $GLOBALS['can'] = [];
+
     // FR-003: lang must be a registered language slug (core enforces `enum` and `pattern` before the callback).
     $GLOBALS['options'] = ['spoko_rest_ga4_popular_enabled' => '1'];
     (new GA4PopularPosts($logger, new GA4Client($logger)))->registerRestRoutes();
@@ -208,6 +237,40 @@ namespace Spoko\EnhancedRestAPI\Tests {
     unlink($file);
     check('FR-006 a missing file gives no credentials (no silent fallback)',
         GA4Client::credentialsSource() === ['source' => 'file', 'json' => '']);
+
+    // Review round 1: the TOC and related posts read one post, so they answer only for a post the
+    // visitor may read; any other post looks missing.
+    post(50, 'publish', 'open');
+    post(51, 'draft', 'draft');
+    post(52, 'private', 'private');
+    post(53, 'publish', 'locked', 'secret');
+    post(54, 'future', 'scheduled');
+    post(55, 'publish', 'about')->post_type = 'page';
+    $GLOBALS['can'] = [];
+    check('review-1 a guest may read a published post', PostAccess::canRead($GLOBALS['posts'][50]));
+    foreach ([51 => 'a draft', 52 => 'a private post', 53 => 'a password-protected post', 54 => 'a scheduled post'] as $id => $what) {
+        check("review-1 a guest may not read $what", !PostAccess::canRead($GLOBALS['posts'][$id]));
+    }
+    $GLOBALS['can'] = ['read_post'];
+    check('review-1 a user who can read it may read a draft and a private post',
+        PostAccess::canRead($GLOBALS['posts'][51]) && PostAccess::canRead($GLOBALS['posts'][52]));
+    check('review-1 a password still needs edit_post', !PostAccess::canRead($GLOBALS['posts'][53]));
+    $GLOBALS['can'] = ['read_post', 'edit_post'];
+    check('review-1 an editor may read a password-protected post', PostAccess::canRead($GLOBALS['posts'][53]));
+
+    $GLOBALS['can'] = [];
+    $toc = new TableOfContents($logger);
+    $tocStatus = fn(string $type, int $id) => $toc->getTableOfContents(new \WP_REST_Request(['type' => $type, 'id' => $id]))->status;
+    $related = new RelatedPosts();
+    $relatedStatus = fn(int $id) => $related->getRelatedPosts(new \WP_REST_Request(['id' => $id, 'limit' => 3, 'orderby' => 'date']))->status;
+    foreach ([51, 52, 53, 54] as $id) {
+        check("review-1 TOC of unreadable post $id is 404", $tocStatus('posts', $id) === 404);
+        check("review-1 related posts of unreadable post $id is 404", $relatedStatus($id) === 404);
+    }
+    check('review-1 TOC of a page under /posts/ is 404', $tocStatus('posts', 55) === 404);
+    check('review-1 TOC of a post under /pages/ is 404', $tocStatus('pages', 50) === 404);
+    check('review-1 related posts of a page is 404', $relatedStatus(55) === 404);
+    check('review-1 TOC of a missing post is 404', $tocStatus('posts', 999) === 404);
 
     echo "\n$pass passed, $fail failed\n";
     exit($fail ? 1 : 0);

@@ -5,6 +5,7 @@ namespace Spoko\EnhancedRestAPI\Features;
 
 defined('ABSPATH') || exit;
 
+use Spoko\EnhancedRestAPI\Helpers\PostAccess;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_Term_Query;
@@ -51,14 +52,17 @@ class RelatedPosts
     public function getRelatedPosts(WP_REST_Request $request): WP_REST_Response
     {
         $post_id = (int) $request->get_param('id');
+        $post = get_post($post_id);
 
-        // With Polylang the post must have a language; without Polylang it only has to exist.
-        if (function_exists('pll_get_post_language')) {
-            if (!pll_get_post_language($post_id)) {
-                return new WP_REST_Response(['error' => 'Post language not found'], 404);
-            }
-        } elseif (!get_post($post_id)) {
+        // A post the visitor may read: a draft or private post would show its tags and categories
+        // through the posts returned. Unreadable posts look missing.
+        if (!$post || $post->post_type !== self::POST_TYPE || !PostAccess::canRead($post)) {
             return new WP_REST_Response(['error' => 'Post not found'], 404);
+        }
+
+        // With Polylang the post must also have a language.
+        if (function_exists('pll_get_post_language') && !pll_get_post_language($post_id)) {
+            return new WP_REST_Response(['error' => 'Post language not found'], 404);
         }
 
         $related_posts = $this->getPostsByTags($post_id, $request)

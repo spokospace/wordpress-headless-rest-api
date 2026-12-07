@@ -5,6 +5,7 @@ namespace Spoko\EnhancedRestAPI\Features;
 
 defined('ABSPATH') || exit;
 
+use Spoko\EnhancedRestAPI\Helpers\PostAccess;
 use Spoko\EnhancedRestAPI\Services\ErrorLogger;
 
 class TableOfContents
@@ -69,8 +70,11 @@ class TableOfContents
         try {
             $post_id = (int) $request->get_param('id');
             $post = get_post($post_id);
+            $type = $request->get_param('type') === 'pages' ? 'page' : 'post';
 
-            if (!$post) {
+            // Only a post of the type in the address, and one the visitor may read: no headings of
+            // drafts, private or password-protected posts. Unreadable posts look missing.
+            if (!$post || $post->post_type !== $type || !PostAccess::canRead($post)) {
                 return new \WP_REST_Response(['error' => 'Post not found'], 404);
             }
 
