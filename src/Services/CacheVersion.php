@@ -10,10 +10,8 @@ defined('ABSPATH') || exit;
  * when the source data changes: a key carries stamps, a change moves a stamp, and the old entry is
  * no longer read (it is left to expire).
  *
- * - The content stamp moves when a post or term changes in a way the output shows: a post saved
- *   (also published on schedule, trashed or restored), deleted, an attachment edited, a term
- *   created, edited or deleted, a category count updated, terms assigned (also a Polylang
- *   language or translation link). Meta-only writes such as the editor's lock do not move it.
+ * - The content stamp moves on save_post (not revisions or autosaves), on CONTENT_ACTIONS and on
+ *   writes of CONTENT_META_KEYS; other meta writes, such as the editor's lock, do not move it.
  * - The settings stamp moves on "Clear cache" and when an option that shapes the output changes.
  */
 final class CacheVersion
@@ -23,6 +21,17 @@ final class CacheVersion
 
     /** Holds only the content stamp, so "Clear cache" can flush GROUP without touching it. */
     private const CONTENT_GROUP = 'spoko_rest_api_content';
+
+    private const STAMP_KEY = 'stamp';
+
+    /**
+     * Explicit lifetime, longer than any entry's: some backends expire entries stored without one
+     * (LiteSpeed: 6 minutes), and every key changes with the stamp.
+     */
+    private const STAMP_TTL = WEEK_IN_SECONDS;
+
+    /** Post meta that the cached output shows: the featured image, its alt text and its sizes. */
+    private const CONTENT_META_KEYS = ['_thumbnail_id', '_wp_attachment_image_alt', '_wp_attachment_metadata'];
 
     /** Core and Polylang options that change links or languages in the cached output. */
     private const WATCHED_OPTIONS = [
@@ -63,6 +72,9 @@ final class CacheVersion
         foreach (self::CONTENT_ACTIONS as $action) {
             add_action($action, [self::class, 'bumpContent'], 99, 0);
         }
+        foreach (['added_post_meta', 'updated_post_meta', 'deleted_post_meta'] as $action) {
+            add_action($action, [self::class, 'onPostMetaChange'], 99, 3);
+        }
 
         add_action('added_option', [self::class, 'onOptionChange']);
         add_action('updated_option', [self::class, 'onOptionChange']);
@@ -75,9 +87,9 @@ final class CacheVersion
      */
     public static function key(string $name, bool $content = true): string
     {
-        $stamp = wp_cache_get_last_changed(self::GROUP);
+        $stamp = self::stamp(self::GROUP);
         if ($content) {
-            $stamp .= '|' . wp_cache_get_last_changed(self::CONTENT_GROUP);
+            $stamp .= '|' . self::stamp(self::CONTENT_GROUP);
         }
 
         return $name . ':' . md5($stamp);
@@ -92,12 +104,23 @@ final class CacheVersion
         if (wp_cache_supports('flush_group')) {
             wp_cache_flush_group(self::GROUP);
         }
-        wp_cache_set_last_changed(self::GROUP);
+        self::bump(self::GROUP);
     }
 
+    /**
+     * A post or term changed. Moved at once, not deferred to shutdown: a long process (an import,
+     * WP-CLI) would hide its changes until it ends, and one cache write per change is cheap.
+     */
     public static function bumpContent(): void
     {
-        wp_cache_set_last_changed(self::CONTENT_GROUP);
+        self::bump(self::CONTENT_GROUP);
+    }
+
+    public static function onPostMetaChange($metaIds, $objectId, string $metaKey): void
+    {
+        if (in_array($metaKey, self::CONTENT_META_KEYS, true)) {
+            self::bumpContent();
+        }
     }
 
     public static function onPostSave(int $postId): void
@@ -115,7 +138,24 @@ final class CacheVersion
             : in_array($option, self::WATCHED_OPTIONS, true);
 
         if ($shapesOutput) {
-            wp_cache_set_last_changed(self::GROUP);
+            self::bump(self::GROUP);
         }
+    }
+
+    private static function stamp(string $group): string
+    {
+        $stamp = wp_cache_get(self::STAMP_KEY, $group);
+        if (!is_string($stamp)) {
+            // add(), not set(): requests that miss at the same time agree on one stamp.
+            wp_cache_add(self::STAMP_KEY, microtime(), $group, self::STAMP_TTL);
+            $stamp = (string) wp_cache_get(self::STAMP_KEY, $group);
+        }
+
+        return $stamp;
+    }
+
+    private static function bump(string $group): void
+    {
+        wp_cache_set(self::STAMP_KEY, microtime(), $group, self::STAMP_TTL);
     }
 }

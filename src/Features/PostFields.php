@@ -181,8 +181,8 @@ class PostFields
             return null;
         }
 
-        // Filtered on read, not when cached: a cached entry outlives status changes (nothing clears it
-        // on save), so a translation hides as soon as it is unpublished and shows as soon as it is published.
+        // Filtered on read, not when cached: saves make the entry stale (CacheVersion), but a status can
+        // also change without one (a direct database write), and the status is checked on every read.
         _prime_post_caches(array_column($translations, 'id'), false, false);
 
         return array_filter(

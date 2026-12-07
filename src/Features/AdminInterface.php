@@ -82,24 +82,19 @@ class AdminInterface
 
         // Handle headless mode settings
         if (isset($_POST['save_headless']) && check_admin_referer(self::NONCE_HEADLESS)) {
-            $this->saveHeadlessSettings();
-            return 'Headless mode settings saved successfully!';
+            return $this->saveHeadlessSettings() ?? 'Headless mode settings saved successfully!';
         }
 
         // Handle GA4 settings
         if (isset($_POST['save_ga4']) && check_admin_referer(self::NONCE_GA4)) {
-            $credentialsResult = $this->saveGA4Settings();
-            if (is_string($credentialsResult)) {
-                return $credentialsResult; // Return debug/error message
-            }
-            return 'GA4 Popular Posts settings saved successfully!';
+            return $this->saveGA4Settings() ?? 'GA4 Popular Posts settings saved successfully!';
         }
 
         // Handle category images sync
         if (isset($_POST['sync_category_images']) && check_admin_referer(self::NONCE_CATEGORY_IMAGES)) {
             $synced = CategoryFeaturedImage::syncAllCategoryImages();
             if ($synced === -1) {
-                return 'Polylang is not active. Cannot sync category images.';
+                return 'Error: Polylang is not active. Cannot sync category images.';
             }
             return sprintf('Category images synced successfully! %d translation(s) updated.', $synced);
         }
@@ -169,7 +164,10 @@ class AdminInterface
         update_option('spoko_rest_menus_navbar_en', $menu_en);
     }
 
-    private function saveHeadlessSettings(): void
+    /**
+     * @return string|null An error message when the frontend URL was not saved.
+     */
+    private function saveHeadlessSettings(): ?string
     {
         // Save enabled/disabled state
         update_option(
@@ -183,16 +181,21 @@ class AdminInterface
         // Remove trailing slash for consistency
         $client_url = rtrim($client_url, '/');
 
-        // Keep only a URL the redirect can use (an absolute http(s) URL with a plain host)
+        // Keep only a URL the redirect can use
         if ($client_url !== '' && HeadlessMode::buildRedirectUrl($client_url, '') === null) {
-            // Don't save invalid URLs
-            $client_url = '';
+            return 'Error: the frontend URL was not saved. Enter an absolute http(s) URL with a plain host name, '
+                . 'e.g. https://example.com. The previous URL is kept.';
         }
 
         update_option('spoko_rest_headless_client_url', $client_url);
+
+        return null;
     }
 
-    private function saveGA4Settings(): bool|string
+    /**
+     * @return string|null An error message when the credentials were not saved.
+     */
+    private function saveGA4Settings(): ?string
     {
         // Save enabled/disabled state
         update_option(
@@ -238,7 +241,7 @@ class AdminInterface
             update_option('spoko_rest_ga4_credentials', wp_json_encode($decoded));
         }
 
-        return true;
+        return null;
     }
 
     // phpcs:enable WordPress.Security.NonceVerification.Missing
@@ -256,7 +259,7 @@ class AdminInterface
             <h1><?php echo esc_html(get_admin_page_title()); ?></h1>
 
             <?php if ($message): ?>
-                <div class="notice notice-success is-dismissible">
+                <div class="notice <?php echo str_starts_with($message, 'Error') ? 'notice-error' : 'notice-success'; ?> is-dismissible">
                     <p><?php echo esc_html($message); ?></p>
                 </div>
             <?php endif; ?>

@@ -27,6 +27,7 @@ class GA4PopularPosts
     private const DEFAULT_LIMIT = 20;
     private const CACHE_KEY_PREFIX = 'ga4_popular_';
     private const PAGEVIEWS_KEY_PREFIX = 'ga4_pageviews_';
+    private const EMPTY_REPORT_TTL = 5 * MINUTE_IN_SECONDS;
 
     public function __construct(
         private ErrorLogger $logger,
@@ -126,17 +127,15 @@ class GA4PopularPosts
         $fromCache = $pageviews !== false;
 
         if (!$fromCache) {
-            $ga4Data = $this->ga4Client->fetchPageViews($propertyId, $period, 100);
-            if (empty($ga4Data)) {
-                // Return empty result if GA4 returns no data
-                return $this->formatResponse([], $limit, $period, $lang, false);
-            }
-            $pageviews = $this->mapPathsToPostIds($ga4Data);
-            wp_cache_set($pageviewsKey, $pageviews, CacheVersion::GROUP, $cacheDuration);
+            $pageviews = $this->mapPathsToPostIds($this->ga4Client->fetchPageViews($propertyId, $period, 100));
+            // A failed or empty report is asked again after a few minutes, not on every request.
+            wp_cache_set($pageviewsKey, $pageviews, CacheVersion::GROUP, $pageviews ? $cacheDuration : self::EMPTY_REPORT_TTL);
         }
 
         $posts = $this->formatPosts($pageviews, $lang);
-        wp_cache_set($postsKey, $posts, CacheVersion::GROUP, $cacheDuration);
+        if ($pageviews) {
+            wp_cache_set($postsKey, $posts, CacheVersion::GROUP, $cacheDuration);
+        }
 
         return $this->formatResponse($posts, $limit, $period, $lang, $fromCache);
     }
@@ -168,6 +167,8 @@ class GA4PopularPosts
     private function formatPosts(array $pageviews, ?string $lang): array
     {
         _prime_post_caches(array_keys($pageviews));
+        // The featured images too: formatPostData() reads each one's sizes and alt text.
+        _prime_post_caches(array_filter(array_map('get_post_thumbnail_id', array_keys($pageviews))));
         $posts = [];
 
         foreach ($pageviews as $postId => $views) {
@@ -228,6 +229,15 @@ class GA4PopularPosts
     {
         $featuredImageId = get_post_thumbnail_id($post->ID);
 
+        // The list is cached for every reader, so a protected post's excerpt is never shown, as in
+        // core REST (get_the_excerpt() would follow the first reader's password cookie).
+        $excerpt = '';
+        if ($post->post_password === '') {
+            // Core's filter, applied as the posts endpoint does.
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+            $excerpt = apply_filters('the_excerpt', get_the_excerpt($post));
+        }
+
         $data = [
             'id' => $post->ID,
             'title' => ['rendered' => get_the_title($post)],
@@ -240,11 +250,7 @@ class GA4PopularPosts
             'featured_image_alt' => $featuredImageId
                 ? get_post_meta($featuredImageId, '_wp_attachment_image_alt', true)
                 : '',
-            'excerpt' => [
-                // Core's filter, applied as the posts endpoint does.
-                // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
-                'rendered' => apply_filters('the_excerpt', get_the_excerpt($post))
-            ],
+            'excerpt' => ['rendered' => $excerpt],
             'categories_data' => $this->getCategoriesData($post->ID)
         ];
 

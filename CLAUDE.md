@@ -139,12 +139,15 @@ const posts = await fetch(`${WP_API}/wp/v2/posts?_embed`);
 - Uses WordPress Object Cache (Redis when available)
 - Cache group: `spoko_rest_api` (`CacheVersion::GROUP`)
 - Build every key with `CacheVersion::key()`. It carries two stamps: a content stamp, bumped when a
-  post is saved, deleted or linked as a translation and when a term or attachment changes (meta-only
-  writes such as the editor lock do not bump it), and a settings stamp, bumped on a `spoko_rest_*`,
-  permalink, front page or Polylang option change and on "Clear cache". Data that does not depend on
-  posts (the GA4 pageviews) uses `key($name, false)`, which skips the content stamp. Never delete
-  entries one by one and never call `wp_cache_flush()`. A new cached value that depends on another
-  event needs that event in `CacheVersion::register()`
+  post is saved, deleted or linked as a translation, when a term or attachment changes and when the
+  featured image meta (`_thumbnail_id`, image alt text, image sizes) changes (other meta writes, such
+  as the editor lock, do not bump it), and a settings stamp, bumped on a `spoko_rest_*`, permalink,
+  front page or Polylang option change and on "Clear cache". Data that does not depend on posts (the
+  GA4 pageviews) uses `key($name, false)`, which skips the content stamp. Never delete entries one by
+  one and never call `wp_cache_flush()`. A new cached value that depends on another event or meta key
+  needs it in `CacheVersion`
+- The stamps are stored with an explicit week-long TTL, not through `wp_cache_set_last_changed()`:
+  LiteSpeed's object cache (used on blog.polo.blue) gives entries without one a 6-minute lifetime
 - Configurable TTL per feature
 - Manual cache clear via admin panel
 

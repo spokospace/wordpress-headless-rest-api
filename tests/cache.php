@@ -11,8 +11,10 @@ declare(strict_types=1);
 
 namespace {
     const ABSPATH = __DIR__ . '/';
+    const MINUTE_IN_SECONDS = 60;
     const HOUR_IN_SECONDS = 3600;
     const DAY_IN_SECONDS = 86400;
+    const WEEK_IN_SECONDS = 604800;
 
     // State the stubs read; each test sets what it needs.
     $GLOBALS['blog'] = 1;
@@ -24,7 +26,7 @@ namespace {
     $GLOBALS['terms'] = [];
     $GLOBALS['multisite'] = false;
     $GLOBALS['now'] = 1_700_000_000;
-    $GLOBALS['stamp'] = 0;
+    $GLOBALS['cache_ttl'] = [];
 
     // Options, per site, firing the same actions as core.
     function get_option($name, $default = false) { return $GLOBALS['options'][$GLOBALS['blog']][$name] ?? $default; }
@@ -46,20 +48,16 @@ namespace {
         }
     }
 
-    // Object cache, per site group like core; "last changed" stamps as core keeps them.
+    // Object cache, per site group like core; the lifetime of each entry is recorded.
     function wp_cache_get($key, $group = '') { return $GLOBALS['object_cache'][$GLOBALS['blog']][$group][$key] ?? false; }
-    function wp_cache_set($key, $value, $group = '', $expire = 0) { $GLOBALS['object_cache'][$GLOBALS['blog']][$group][$key] = $value; return true; }
+    function wp_cache_set($key, $value, $group = '', $expire = 0) {
+        $GLOBALS['object_cache'][$GLOBALS['blog']][$group][$key] = $value;
+        $GLOBALS['cache_ttl'][$group][$key] = $expire;
+        return true;
+    }
+    function wp_cache_add($key, $value, $group = '', $expire = 0) { return wp_cache_get($key, $group) === false && wp_cache_set($key, $value, $group, $expire); }
     function wp_cache_delete($key, $group = '') { unset($GLOBALS['object_cache'][$GLOBALS['blog']][$group][$key]); return true; }
     function wp_cache_supports($feature) { return false; }
-    function wp_cache_get_last_changed($group) {
-        $stamp = wp_cache_get('last_changed', $group);
-        if ($stamp === false) {
-            $stamp = (string) ++$GLOBALS['stamp'];
-            wp_cache_set('last_changed', $stamp, $group);
-        }
-        return $stamp;
-    }
-    function wp_cache_set_last_changed($group) { wp_cache_set('last_changed', (string) ++$GLOBALS['stamp'], $group); }
     // The actions core fires on a post save and on wp_set_object_terms() (a Polylang link).
     function save_post_stub(int $id, string $status) { $GLOBALS['posts'][$id]->post_status = $status; do_action('save_post', $id, $GLOBALS['posts'][$id], true); }
     function link_translation_stub() { do_action('set_object_terms', 10, [5], [5], 'post_translations', false, []); }
@@ -110,8 +108,8 @@ namespace {
     };
 
     $src = dirname(__DIR__) . '/src';
-    foreach (['Services/ErrorLogger', 'Services/CacheVersion', 'Services/TranslationCache', 'Services/GA4Client',
-        'Features/GA4PopularPosts', 'Features/TermOrder'] as $file) {
+    foreach (['Services/ErrorLogger', 'Services/CacheVersion', 'Services/TranslationCache',
+        'Services/GA4Client', 'Features/GA4PopularPosts', 'Features/TermOrder'] as $file) {
         require "$src/$file.php";
     }
 
@@ -127,7 +125,7 @@ namespace {
     {
         $post = new WP_Post();
         foreach (['ID' => $id, 'post_status' => $status, 'post_name' => $slug, 'post_title' => ucfirst($slug),
-            'post_type' => 'post'] as $field => $value) {
+            'post_type' => 'post', 'post_password' => ''] as $field => $value) {
             $post->$field = $value;
         }
         $GLOBALS['posts'][$id] = $post;
@@ -183,14 +181,24 @@ namespace Spoko\EnhancedRestAPI\Tests {
         update_option('spoko_rest_cache_last_clear', '2026-12-06 12:00:00');
         update_option('spoko_rest_term_order_column', ['column' => true, 'checked' => 1]);
     }));
+    check('a featured image set alone (meta only) makes them stale',
+        $rebuilds(fn() => do_action('updated_post_meta', 1, 11, '_thumbnail_id', 12)));
+    check('a featured image removed makes them stale', $rebuilds(fn() => do_action('deleted_post_meta', [1], 11, '_thumbnail_id', '')));
+    check("an image's alt text makes them stale", $rebuilds(fn() => do_action('added_post_meta', 2, 12, '_wp_attachment_image_alt', 'Alt')));
+    check('both stamps are kept for a week (not the backend default, 6 minutes on LiteSpeed)',
+        $GLOBALS['cache_ttl'][CacheVersion::GROUP]['stamp'] === WEEK_IN_SECONDS
+        && $GLOBALS['cache_ttl']['spoko_rest_api_content']['stamp'] === WEEK_IN_SECONDS);
+    check('an expired stamp only makes them be built again',
+        $rebuilds(fn() => wp_cache_delete('stamp', 'spoko_rest_api_content')) && !$rebuilds(fn() => null));
 
     // Popular posts: the list follows the posts, the GA4 pageviews stay cached.
     $ga4 = new class($logger) extends GA4Client {
         public int $calls = 0;
+        public array $rows = [['path' => '/20/', 'pageviews' => 50], ['path' => '/21/', 'pageviews' => 40]];
         public function fetchPageViews(string $propertyId, string $period = '30d', int $limit = 20): array
         {
             $this->calls++;
-            return [['path' => '/20/', 'pageviews' => 50], ['path' => '/21/', 'pageviews' => 40]];
+            return $this->rows;
         }
     };
     $GLOBALS['options'][1]['spoko_rest_ga4_property_id'] = '123';
@@ -214,6 +222,25 @@ namespace Spoko\EnhancedRestAPI\Tests {
     update_option('spoko_rest_ga4_property_id', '456');
     $ids();
     check('a new GA4 property is asked at once', $ga4->calls === 3);
+    $GLOBALS['posts'][20]->post_password = 'secret';
+    save_post_stub(20, 'publish');
+    $excerpts = array_column(array_column($popular->getPopularPosts($request)->data['posts'], 'excerpt'), 'rendered');
+    check("a password-protected post's excerpt is not cached for everyone", $excerpts === ['']);
+    $GLOBALS['posts'][20]->post_password = '';
+
+    $ga4->rows = [];
+    $cache->clear();
+    $ids();
+    $ids();
+    $pageviewsTtl = array_filter($GLOBALS['cache_ttl'][CacheVersion::GROUP], fn($key) => str_starts_with($key, 'ga4_pageviews_'), ARRAY_FILTER_USE_KEY);
+    check('a failed GA4 report is kept for 5 minutes, not asked again on every request',
+        $ga4->calls === 4 && end($pageviewsTtl) === 5 * MINUTE_IN_SECONDS);
+    $ga4->rows = [['path' => '/20/', 'pageviews' => 50]];
+    $cache->clear();
+    $ids();
+    $pageviewsTtl = array_filter($GLOBALS['cache_ttl'][CacheVersion::GROUP], fn($key) => str_starts_with($key, 'ga4_pageviews_'), ARRAY_FILTER_USE_KEY);
+    check('a GA4 report is kept for the configured hours', end($pageviewsTtl) === 6 * HOUR_IN_SECONDS);
+
 
     // term_order: the column check is stored, redone daily and after forgetColumnCheck().
     $GLOBALS['terms'][5] = new \WP_Term();
