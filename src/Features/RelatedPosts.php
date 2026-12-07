@@ -52,12 +52,13 @@ class RelatedPosts
     {
         $post_id = (int) $request->get_param('id');
 
-        if (!function_exists('pll_get_post_language')) {
-            return new WP_REST_Response(['error' => 'Polylang plugin not active'], 400);
-        }
-
-        if (!pll_get_post_language($post_id)) {
-            return new WP_REST_Response(['error' => 'Post language not found'], 404);
+        // With Polylang the post must have a language; without Polylang it only has to exist.
+        if (function_exists('pll_get_post_language')) {
+            if (!pll_get_post_language($post_id)) {
+                return new WP_REST_Response(['error' => 'Post language not found'], 404);
+            }
+        } elseif (!get_post($post_id)) {
+            return new WP_REST_Response(['error' => 'Post not found'], 404);
         }
 
         $related_posts = $this->getPostsByTags($post_id, $request)

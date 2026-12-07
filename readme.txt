@@ -168,6 +168,9 @@ No, the plugin is optimized for performance and only adds minimal processing to 
 * Security: the popular posts list, cached for every reader, shows an empty excerpt for a password-protected post (as core REST does); before, the first reader's password cookie decided what everyone saw
 * Fixed: the settings page styles load only on that page (they widened `.card` on every admin screen), and every script and style is enqueued instead of printed inline
 * Security: the category image and term headline fields save only with their own nonce; the "check again" link for unsynced category images needs one too. Form input is unslashed and sanitized, admin output escaped
+* Fixed: `author_data` is read from the post, so it is filled in (and raises no PHP warning) when the request's `_fields` leaves out `author`, e.g. `?_fields=id,author_data`. Post types without author support still get `null`
+* Fixed: `GET /spoko/v1/posts/{id}/related` works without Polylang: related posts by shared tags, then by shared categories, with no language filter. A post that does not exist gets `404`. With Polylang nothing changes
+* Fixed: category `featured_image_urls` is in the REST API without Polylang too; only `translations_data` needs Polylang
 
 = 1.2.0 =
 * Added: MCP Abilities feature &mdash; nineteen Abilities API endpoints (read/list, posts/pages/terms CRUD with Rank Math SEO + featured images, Polylang translation pairing, post translation with media duplication, attachment rewire, and internal-linking helpers list/suggest/apply) for headless content workflows
