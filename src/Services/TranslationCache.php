@@ -62,7 +62,7 @@ class TranslationCache
     {
         $stats = [
             'group' => CacheVersion::GROUP,
-            'expire_time' => self::CACHE_EXPIRE . 's',
+            'expire_seconds' => self::CACHE_EXPIRE,
             'using_redis' => false,
             'last_cleared' => get_option('spoko_rest_cache_last_clear')
         ];
