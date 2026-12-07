@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cover: Spoko Headless REST API</title>
+<!-- 960x640 CSS px, rendered at scale 2 to 1920x1280 for the plugin page on spoko.space.
+     cover.html = dark, cover.html#light = light. Same layout as the Spoko Content Editor for MCP cover; the logo is spoko.space's own src/assets/images/logo.svg, inlined; the WordPress mark is spoko.space's scripts/assets/cover-logos/wordpress.svg in the text colour, the plug is Tabler's plug-connected.
+       msedge --headless --hide-scrollbars --window-size=960,640 --force-device-scale-factor=2 --screenshot=cover-dark.png art/cover.html
+       msedge --headless --hide-scrollbars --window-size=960,640 --force-device-scale-factor=2 --screenshot=cover-light.png "art/cover.html#light" -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 960px; height: 640px; overflow: hidden; }
+  body { font-family: Inter, system-ui, sans-serif; position: relative;
+         --bg: rgb(3 6 32); --glow: #1b3a7a; --ink: rgb(247 248 248); --muted: rgb(229 236 246 / 75%);
+         --accent-a: #7dd3fc; --accent-b: #0d87cd; --card: rgb(20 28 63 / 88%); --card-line: rgb(125 211 252 / 20%);
+         --code: #c9d3ea; --key: #7dd3fc; --str: #b8e986; --num: #f5b36b; --rule: rgb(229 236 246 / 20%);
+         background: radial-gradient(circle at 74% 50%, var(--glow) 0%, var(--bg) 62%); color: var(--ink); }
+  body.light { --bg: #e4ecf5; --glow: #ffffff; --ink: #0b1230; --muted: #2c3956; --accent-a: #0d87cd; --accent-b: #0a4f86;
+               --card: #ffffff; --card-line: rgb(13 135 205 / 30%); --code: #2c3956; --key: #0a6aa6;
+               --str: #2f7d32; --num: #b5590b; --rule: rgb(11 18 48 / 22%); }
+  body.light .card { box-shadow: 0 24px 50px rgb(11 18 48 / 16%); }
+  body.light .pill { background: linear-gradient(90deg, #0d87cd, #0a5f99); box-shadow: 0 8px 20px rgb(10 79 134 / 30%); }
+  .intro { position: absolute; left: 58px; top: 112px; }
+  .eyebrow { font-weight: 700; letter-spacing: .32em; font-size: 12px; color: var(--muted); }
+  h1 { font-size: 58px; line-height: 1.02; font-weight: 900; letter-spacing: -.045em; margin-top: 18px; }
+  h1 span { background: linear-gradient(90deg, var(--accent-a), var(--accent-b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  p { margin-top: 20px; font-size: 17px; line-height: 1.5; color: var(--muted); }
+  p b { color: var(--ink); font-weight: 700; }
+  .badges { position: absolute; left: 58px; bottom: 74px; display: flex; gap: 22px; align-items: center; }
+  .badge small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .25em; color: var(--muted); }
+  .badge strong { display: block; margin-top: 5px; font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+  .badge .logo { display: block; margin-top: 7px; height: 22px; width: auto; color: var(--ink); }
+  .item { display: flex; align-items: center; gap: 12px; }
+  .mark { width: 40px; height: 40px; flex: none; }
+  .mark.wp { color: var(--ink); }
+  .mark.plug { color: var(--accent-a); padding: 3px; }
+  .sep { width: 1px; height: 38px; background: var(--rule); }
+  .card { position: absolute; right: 54px; top: 128px; width: 392px; padding: 22px 24px; border-radius: 16px;
+          background: var(--card); border: 1px solid var(--card-line); box-shadow: 0 24px 50px rgb(0 0 0 / 35%);
+          font: 14px/1.7 "Cascadia Mono", Consolas, monospace; color: var(--code); transform: rotate(-4deg); }
+  .k { color: var(--key); } .s { color: var(--str); } .n { color: var(--num); } .dim { opacity: .5; }
+  .pill { position: absolute; padding: 9px 14px; border-radius: 10px; color: #fff;
+          background: linear-gradient(90deg, #38b6f5, #0d87cd); box-shadow: 0 8px 20px rgb(13 135 205 / 50%);
+          font: 600 14px/1 "Cascadia Mono", Consolas, monospace; transform: rotate(-4deg); }
+  .p1 { right: 300px; top: 92px; }
+  .p2 { right: 40px; top: 440px; }
+  .p3 { right: 330px; top: 452px; }
+</style>
+</head>
+<body>
+  <section class="intro">
+    <div class="eyebrow">WORDPRESS PLUGIN</div>
+    <h1>Spoko Headless<br><span>REST API</span></h1>
+    <p>Menus, related posts, a table of contents<br>and translations, ready for <b>Astro,<br>Next.js and Nuxt</b> frontends.</p>
+  </section>
+  <div class="badges">
+    <div class="item"><svg class="mark wp" role="img" aria-label="WordPress" viewBox="0 0 122.52 122.523" xmlns="http://www.w3.org/2000/svg"><g fill="currentColor"><path d="m8.708 61.26c0 20.802 12.089 38.779 29.619 47.298l-25.069-68.686c-2.916 6.536-4.55 13.769-4.55 21.388z"/><path d="m96.74 58.608c0-6.495-2.333-10.993-4.334-14.494-2.664-4.329-5.161-7.995-5.161-12.324 0-4.831 3.664-9.328 8.825-9.328.233 0 .454.029.681.042-9.35-8.566-21.807-13.796-35.489-13.796-18.36 0-34.513 9.42-43.91 23.688 1.233.037 2.395.063 3.382.063 5.497 0 14.006-.667 14.006-.667 2.833-.167 3.167 3.994.337 4.329 0 0-2.847.335-6.015.501l19.138 56.925 11.501-34.493-8.188-22.434c-2.83-.166-5.511-.501-5.511-.501-2.832-.166-2.5-4.496.332-4.329 0 0 8.679.667 13.843.667 5.496 0 14.006-.667 14.006-.667 2.835-.167 3.168 3.994.337 4.329 0 0-2.853.335-6.015.501l18.992 56.494 5.242-17.517c2.272-7.269 4.001-12.49 4.001-16.989z"/><path d="m62.184 65.857-15.768 45.819c4.708 1.384 9.687 2.141 14.846 2.141 6.12 0 11.989-1.058 17.452-2.979-.141-.225-.269-.464-.374-.724z"/><path d="m107.376 36.046c.226 1.674.354 3.471.354 5.404 0 5.333-.996 11.328-3.996 18.824l-16.053 46.413c15.624-9.111 26.133-26.038 26.133-45.426.001-9.137-2.333-17.729-6.438-25.215z"/><path d="m61.262 0c-33.779 0-61.262 27.481-61.262 61.26 0 33.783 27.483 61.263 61.262 61.263 33.778 0 61.265-27.48 61.265-61.263-.001-33.779-27.487-61.26-61.265-61.26zm0 119.715c-32.23 0-58.453-26.223-58.453-58.455 0-32.23 26.222-58.451 58.453-58.451 32.229 0 58.45 26.221 58.45 58.451 0 32.232-26.221 58.455-58.45 58.455z"/></g></svg><div class="badge"><small>BUILT FOR</small><strong>WordPress</strong></div></div>
+    <div class="sep"></div>
+    <div class="item"><svg class="mark plug" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m7 12l5 5l-1.5 1.5a3.536 3.536 0 1 1-5-5zm10 0l-5-5l1.5-1.5a3.536 3.536 0 1 1 5 5zM3 21l2.5-2.5m13-13L21 3m-11 8l-2 2m5 1l-2 2"/></svg><div class="badge"><small>FEEDS</small><strong>Headless frontends</strong></div></div>
+    <div class="sep"></div>
+    <div class="badge"><small>MADE BY</small><svg class="logo" role="img" aria-label="spoko.space" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" viewBox="0 0 266.7 48.5" enable-background="new 0 0 266.7 48.5" xml:space="preserve" > <g> <path fill="currentColor" d="M11.8,36.8c-1.8,0-3.5-0.3-5.1-0.9c-1.6-0.6-2.9-1.3-3.8-2.3c-0.4-0.4-0.5-0.9-0.5-1.4 c0.1-0.5,0.3-0.9,0.8-1.3c0.5-0.4,1-0.5,1.5-0.5c0.5,0.1,0.9,0.3,1.2,0.7c0.5,0.6,1.3,1.1,2.4,1.6c1,0.4,2.2,0.7,3.5,0.7 c1.7,0,3-0.3,3.9-0.9c0.9-0.6,1.3-1.3,1.3-2.2c0-0.9-0.4-1.6-1.3-2.2c-0.8-0.6-2.3-1.1-4.5-1.5c-2.8-0.5-4.8-1.3-6-2.4 c-1.3-1.1-1.9-2.4-1.9-4c0-1.4,0.4-2.6,1.2-3.5c0.8-0.9,1.8-1.6,3.1-2.1c1.3-0.5,2.6-0.7,4-0.7c1.8,0,3.4,0.3,4.8,0.9 c1.4,0.6,2.5,1.4,3.3,2.4c0.3,0.4,0.5,0.8,0.5,1.3c0,0.4-0.3,0.8-0.7,1.1C19,19.9,18.5,20,18,19.9c-0.5-0.1-1-0.3-1.4-0.7 c-0.7-0.7-1.4-1.2-2.3-1.5s-1.8-0.4-2.9-0.4c-1.3,0-2.4,0.2-3.2,0.7c-0.8,0.5-1.3,1.1-1.3,2c0,0.5,0.1,1,0.4,1.4s0.8,0.8,1.6,1.1 c0.8,0.3,1.9,0.6,3.4,0.9c2.1,0.4,3.7,0.9,4.9,1.5c1.2,0.6,2,1.4,2.5,2.2c0.5,0.8,0.8,1.8,0.8,2.9c0,1.3-0.3,2.4-1,3.4 c-0.7,1-1.7,1.8-3,2.4C15.2,36.5,13.6,36.8,11.8,36.8z" /> <path fill="currentColor" d="M27.9,46.2c-0.6,0-1-0.2-1.4-0.5c-0.4-0.4-0.5-0.8-0.5-1.4V25.3c0-2.2,0.5-4.1,1.5-5.8c1-1.7,2.3-3.1,4-4.1 c1.7-1,3.6-1.5,5.7-1.5c2.2,0,4.1,0.5,5.9,1.5c1.7,1,3.1,2.4,4.1,4.1c1,1.7,1.5,3.7,1.5,5.9c0,2.2-0.5,4.1-1.4,5.8 c-0.9,1.7-2.2,3.1-3.8,4.1c-1.6,1-3.4,1.5-5.5,1.5c-1.7,0-3.2-0.3-4.6-1s-2.6-1.7-3.5-2.9v11.4c0,0.6-0.2,1-0.5,1.4 C28.9,46,28.5,46.2,27.9,46.2z M37.3,33.4c1.5,0,2.8-0.3,3.9-1s2.1-1.7,2.7-2.9c0.7-1.2,1-2.6,1-4.1c0-1.5-0.3-2.9-1-4.1 c-0.7-1.2-1.6-2.2-2.7-2.9s-2.5-1-3.9-1c-1.5,0-2.8,0.3-3.9,1c-1.2,0.7-2.1,1.7-2.7,2.9c-0.7,1.2-1,2.6-1,4.1c0,1.5,0.3,2.9,1,4.1 c0.7,1.2,1.6,2.2,2.7,2.9C34.6,33,35.9,33.4,37.3,33.4z" /> <path fill="currentColor" d="M65.1,36.8c-2.2,0-4.1-0.5-5.9-1.5c-1.7-1-3.1-2.3-4-4c-1-1.7-1.5-3.7-1.5-5.9c0-2.2,0.5-4.2,1.5-5.9 c1-1.7,2.3-3.1,4-4c1.7-1,3.7-1.5,5.9-1.5c2.2,0,4.1,0.5,5.8,1.5c1.7,1,3,2.3,4,4c1,1.7,1.5,3.7,1.5,5.9c0,2.2-0.5,4.2-1.5,5.9 s-2.3,3.1-4,4C69.3,36.3,67.3,36.8,65.1,36.8z M65.1,33.4c1.5,0,2.8-0.3,3.9-1c1.2-0.7,2.1-1.6,2.7-2.8s1-2.6,1-4.1 c0-1.6-0.3-2.9-1-4.2c-0.7-1.2-1.6-2.2-2.7-2.8c-1.2-0.7-2.5-1-3.9-1s-2.8,0.3-3.9,1c-1.2,0.7-2.1,1.6-2.7,2.8 c-0.7,1.2-1,2.6-1,4.2c0,1.6,0.3,2.9,1,4.1s1.6,2.1,2.7,2.8C62.3,33,63.6,33.4,65.1,33.4z" /> <path fill="currentColor" d="M84.5,36.6c-0.5,0-1-0.2-1.3-0.5c-0.3-0.3-0.5-0.8-0.5-1.3V6.4c0-0.5,0.2-1,0.5-1.3 c0.3-0.3,0.8-0.5,1.3-0.5c0.6,0,1,0.2,1.4,0.5c0.3,0.3,0.5,0.8,0.5,1.3v28.4c0,0.5-0.2,1-0.5,1.3C85.6,36.4,85.1,36.6,84.5,36.6z M86.2,28.6L83.8,26L97,14.3c0.4-0.4,0.8-0.5,1.3-0.5c0.5,0,0.8,0.2,1.2,0.6c0.4,0.4,0.5,0.8,0.5,1.3c0,0.5-0.2,0.9-0.6,1.2 L86.2,28.6z M99.4,36.4c-0.4,0.3-0.9,0.5-1.4,0.4s-0.9-0.3-1.2-0.7l-8.6-10.6l2.6-2.5l8.8,10.8c0.3,0.4,0.5,0.8,0.4,1.3 C100.1,35.6,99.8,36,99.4,36.4z" /> <path fill="currentColor" d="M114.3,36.8c-2.2,0-4.1-0.5-5.9-1.5c-1.7-1-3.1-2.3-4-4c-1-1.7-1.5-3.7-1.5-5.9c0-2.2,0.5-4.2,1.5-5.9 c1-1.7,2.3-3.1,4-4c1.7-1,3.7-1.5,5.9-1.5c2.2,0,4.1,0.5,5.8,1.5c1.7,1,3,2.3,4,4c1,1.7,1.5,3.7,1.5,5.9c0,2.2-0.5,4.2-1.5,5.9 s-2.3,3.1-4,4C118.4,36.3,116.5,36.8,114.3,36.8z M114.3,33.4c1.5,0,2.8-0.3,3.9-1c1.2-0.7,2.1-1.6,2.7-2.8s1-2.6,1-4.1 c0-1.6-0.3-2.9-1-4.2c-0.7-1.2-1.6-2.2-2.7-2.8c-1.2-0.7-2.5-1-3.9-1s-2.8,0.3-3.9,1c-1.2,0.7-2.1,1.6-2.7,2.8 c-0.7,1.2-1,2.6-1,4.2c0,1.6,0.3,2.9,1,4.1s1.6,2.1,2.7,2.8C111.5,33,112.8,33.4,114.3,33.4z" /> <path fill="#0D87CD" d="M132.9,37.3c-0.7,0-1.3-0.3-1.9-0.8c-0.5-0.5-0.8-1.2-0.8-1.9c0-0.8,0.3-1.4,0.8-2c0.5-0.5,1.2-0.8,1.9-0.8 c0.8,0,1.4,0.3,1.9,0.8c0.5,0.5,0.8,1.2,0.8,2c0,0.7-0.3,1.3-0.8,1.9C134.3,37,133.6,37.3,132.9,37.3z" /> <path fill="currentColor" d="M149.4,36.8c-1.8,0-3.5-0.3-5.1-0.9c-1.6-0.6-2.9-1.3-3.8-2.3c-0.4-0.4-0.5-0.9-0.5-1.4 c0.1-0.5,0.3-0.9,0.8-1.3c0.5-0.4,1-0.5,1.5-0.5c0.5,0.1,0.9,0.3,1.2,0.7c0.5,0.6,1.3,1.1,2.4,1.6c1,0.4,2.2,0.7,3.5,0.7 c1.7,0,3-0.3,3.9-0.9c0.9-0.6,1.3-1.3,1.3-2.2c0-0.9-0.4-1.6-1.3-2.2c-0.8-0.6-2.3-1.1-4.5-1.5c-2.8-0.5-4.8-1.3-6-2.4 c-1.3-1.1-1.9-2.4-1.9-4c0-1.4,0.4-2.6,1.2-3.5c0.8-0.9,1.8-1.6,3.1-2.1c1.3-0.5,2.6-0.7,4-0.7c1.8,0,3.4,0.3,4.8,0.9 c1.4,0.6,2.5,1.4,3.3,2.4c0.3,0.4,0.5,0.8,0.5,1.3c0,0.4-0.3,0.8-0.7,1.1c-0.4,0.3-0.8,0.4-1.4,0.3c-0.5-0.1-1-0.3-1.4-0.7 c-0.7-0.7-1.4-1.2-2.3-1.5s-1.8-0.4-2.9-0.4c-1.3,0-2.4,0.2-3.2,0.7c-0.8,0.5-1.3,1.1-1.3,2c0,0.5,0.1,1,0.4,1.4s0.8,0.8,1.6,1.1 c0.8,0.3,1.9,0.6,3.4,0.9c2.1,0.4,3.7,0.9,4.9,1.5c1.2,0.6,2,1.4,2.5,2.2c0.5,0.8,0.8,1.8,0.8,2.9c0,1.3-0.3,2.4-1,3.4 c-0.7,1-1.7,1.8-3,2.4C152.9,36.5,151.3,36.8,149.4,36.8z" /> <path fill="currentColor" d="M165.5,46.2c-0.6,0-1-0.2-1.4-0.5c-0.4-0.4-0.5-0.8-0.5-1.4V25.3c0-2.2,0.5-4.1,1.5-5.8 c1-1.7,2.3-3.1,4-4.1c1.7-1,3.6-1.5,5.7-1.5c2.2,0,4.1,0.5,5.9,1.5c1.7,1,3.1,2.4,4.1,4.1c1,1.7,1.5,3.7,1.5,5.9 c0,2.2-0.5,4.1-1.4,5.8c-0.9,1.7-2.2,3.1-3.8,4.1c-1.6,1-3.4,1.5-5.5,1.5c-1.7,0-3.2-0.3-4.6-1s-2.6-1.7-3.5-2.9v11.4 c0,0.6-0.2,1-0.5,1.4C166.6,46,166.1,46.2,165.5,46.2z M175,33.4c1.5,0,2.8-0.3,3.9-1s2.1-1.7,2.7-2.9c0.7-1.2,1-2.6,1-4.1 c0-1.5-0.3-2.9-1-4.1c-0.7-1.2-1.6-2.2-2.7-2.9s-2.5-1-3.9-1c-1.5,0-2.8,0.3-3.9,1c-1.2,0.7-2.1,1.7-2.7,2.9c-0.7,1.2-1,2.6-1,4.1 c0,1.5,0.3,2.9,1,4.1c0.7,1.2,1.6,2.2,2.7,2.9C172.2,33,173.5,33.4,175,33.4z" /> <path fill="currentColor" d="M202.1,36.8c-2,0-3.8-0.5-5.5-1.5c-1.6-1-2.9-2.3-3.8-4.1c-0.9-1.7-1.4-3.7-1.4-5.8c0-2.2,0.5-4.1,1.5-5.9 c1-1.7,2.4-3.1,4.1-4.1c1.7-1,3.6-1.5,5.8-1.5c2.2,0,4.1,0.5,5.8,1.5c1.7,1,3,2.4,4,4.1c1,1.7,1.5,3.7,1.5,5.8l-1.5,0.3 c0,2.1-0.5,4-1.4,5.6c-0.9,1.7-2.2,3-3.7,4C205.9,36.3,204.1,36.8,202.1,36.8z M202.7,33.4c1.5,0,2.8-0.3,3.9-1 c1.1-0.7,2-1.7,2.7-2.9c0.7-1.2,1-2.6,1-4.1c0-1.5-0.3-2.9-1-4.1c-0.7-1.2-1.6-2.2-2.7-2.9c-1.1-0.7-2.4-1-3.9-1 c-1.4,0-2.7,0.3-3.9,1c-1.2,0.7-2.1,1.7-2.8,2.9c-0.7,1.2-1,2.6-1,4.1c0,1.5,0.3,2.9,1,4.1c0.7,1.2,1.6,2.2,2.8,2.9 C200,33,201.3,33.4,202.7,33.4z M212.2,36.6c-0.5,0-1-0.2-1.4-0.6c-0.4-0.4-0.6-0.8-0.6-1.4v-6.5l0.8-4l3.1,1.2v9.3 c0,0.5-0.2,1-0.5,1.4C213.2,36.5,212.7,36.6,212.2,36.6z" /> <path fill="currentColor" d="M230.5,36.8c-2.2,0-4.1-0.5-5.8-1.5c-1.7-1-3-2.4-4-4.1c-1-1.7-1.5-3.7-1.5-5.8c0-2.2,0.5-4.2,1.4-5.9 c0.9-1.7,2.2-3.1,3.9-4c1.7-1,3.6-1.5,5.7-1.5c1.6,0,3.1,0.3,4.5,0.9c1.4,0.6,2.6,1.6,3.6,2.8c0.4,0.4,0.5,0.8,0.4,1.2 c-0.1,0.4-0.4,0.8-0.8,1.2c-0.4,0.2-0.7,0.3-1.2,0.2s-0.8-0.3-1.2-0.7c-1.4-1.6-3.2-2.3-5.3-2.3c-1.5,0-2.7,0.3-3.8,1 s-2,1.6-2.6,2.8s-0.9,2.6-0.9,4.2c0,1.5,0.3,2.9,1,4.1s1.5,2.1,2.7,2.8c1.1,0.7,2.5,1,4,1c1,0,1.9-0.1,2.7-0.4 c0.8-0.2,1.5-0.6,2.1-1.2c0.4-0.3,0.8-0.5,1.3-0.5c0.4,0,0.8,0.1,1.1,0.4c0.4,0.4,0.7,0.8,0.7,1.2s-0.1,0.8-0.5,1.2 C235.9,35.8,233.4,36.8,230.5,36.8z" /> <path fill="currentColor" d="M255.4,36.8c-2.2,0-4.2-0.5-6-1.5c-1.8-1-3.1-2.3-4.1-4s-1.5-3.7-1.5-5.9c0-2.2,0.5-4.2,1.4-5.9 c0.9-1.7,2.2-3.1,3.9-4c1.7-1,3.6-1.5,5.7-1.5c2.1,0,3.9,0.5,5.5,1.4c1.5,0.9,2.7,2.2,3.6,3.9s1.2,3.6,1.2,5.7 c0,0.5-0.2,0.9-0.5,1.2c-0.3,0.3-0.8,0.5-1.3,0.5h-16.9v-3.1h16.9l-1.7,1.2c0-1.5-0.3-2.7-0.8-3.9c-0.5-1.1-1.3-2-2.3-2.7 s-2.2-1-3.7-1c-1.6,0-2.9,0.3-4,1c-1.1,0.7-2,1.7-2.6,2.9c-0.6,1.2-0.9,2.6-0.9,4.2c0,1.6,0.3,3,1,4.2c0.7,1.2,1.7,2.2,2.9,2.9 c1.2,0.7,2.6,1,4.2,1c0.9,0,1.8-0.2,2.7-0.5s1.7-0.7,2.2-1.2c0.4-0.3,0.8-0.4,1.2-0.4c0.4,0,0.8,0.1,1.2,0.4 c0.4,0.4,0.7,0.8,0.7,1.3s-0.2,0.8-0.6,1.2c-0.9,0.7-2.1,1.4-3.5,1.8C258,36.5,256.7,36.8,255.4,36.8z" /> </g> </svg></div>
+  </div>
+  <div class="card">{<br>
+    &nbsp;&nbsp;<span class="k">"relative_link"</span>: <span class="s">"/pq25-platform/"</span>,<br>
+    &nbsp;&nbsp;<span class="k">"read_time"</span>: <span class="s">"9 min read"</span>,<br>
+    &nbsp;&nbsp;<span class="k">"author_data"</span>: {<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;<span class="k">"name"</span>: <span class="s">"Jane"</span>,<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;<span class="k">"url"</span>: <span class="s">"/author/jane/"</span><br>
+    &nbsp;&nbsp;},<br>
+    &nbsp;&nbsp;<span class="k">"translations_data"</span>: {<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;<span class="k">"pl"</span>: { <span class="k">"id"</span>: <span class="n">29675</span> }<br>
+    &nbsp;&nbsp;},<br>
+    &nbsp;&nbsp;<span class="k dim">"featured_image_urls"</span><span class="dim">: { … }</span><br>
+    }</div>
+  <div class="pill p1">/spoko/v1/navbar/en</div>
+  <div class="pill p2">/posts/{id}/toc</div>
+  <div class="pill p3">/posts/{id}/related</div>
+  <script>if (location.hash === '#light') document.body.classList.add('light');</script>
+</body>
+</html>
