@@ -87,12 +87,4 @@ class PostCounters
 
         return $totalCount;
     }
-
-    /**
-     * Check if feature is enabled
-     */
-    public static function isEnabled(): bool
-    {
-        return (bool) get_option(self::OPTION_ENABLED, '1');
-    }
 }

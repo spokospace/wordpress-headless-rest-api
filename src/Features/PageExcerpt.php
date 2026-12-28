@@ -28,19 +28,11 @@ class PageExcerpt
         add_filter('manage_edit-page_columns', [$this, 'addExcerptColumn']);
         add_action('manage_pages_custom_column', [$this, 'renderExcerptColumn'], 10, 2);
 
-        // Add quick edit fields
-        add_filter('page_row_actions', [$this, 'expandRowActions'], 10, 2);
-        add_filter('post_row_actions', [$this, 'expandRowActions'], 10, 2);
-
-        // Register column as quick-editable
-        add_filter('quick_edit_show_fields', [$this, 'registerQuickEditFields'], 10, 2);
-
         // Add excerpt field to quick edit
         add_action('quick_edit_custom_box', [$this, 'addQuickEditField'], 10, 2);
 
-        // Save quick edit data
+        // Save quick edit data, before core's handler, which keeps the stored excerpt
         add_action('wp_ajax_inline-save', [$this, 'saveQuickEdit'], 1);
-        add_filter('wp_insert_post_data', [$this, 'filterPostData'], 10, 2);
 
         // Fill the quick edit excerpt field from the row
         add_action('admin_enqueue_scripts', [$this, 'enqueueQuickEditScript']);
@@ -60,41 +52,6 @@ class PageExcerpt
             Plugin::VERSION,
             true
         );
-    }
-
-    public function filterPostData($data, $postarr): array
-    {
-        if (
-            wp_doing_ajax() &&
-            isset($_POST['action'], $_POST['post_type'], $_POST['excerpt']) &&
-            check_ajax_referer('inlineeditnonce', '_inline_edit', false) &&
-            sanitize_key(wp_unslash($_POST['action'])) === 'inline-save' &&
-            sanitize_key(wp_unslash($_POST['post_type'])) === 'page'
-        ) {
-            $data['post_excerpt'] = sanitize_textarea_field(wp_unslash($_POST['excerpt']));
-        }
-        return $data;
-    }
-
-    public function registerQuickEditFields($show_fields, $post_type): array
-    {
-        if ($post_type === 'page') {
-            $show_fields['excerpt'] = true;
-        }
-        return $show_fields;
-    }
-
-    public function expandRowActions($actions, $post): array
-    {
-        if ($post->post_type === 'page') {
-            $actions['inline hide-if-no-js'] = sprintf(
-                '<button type="button" class="button-link editinline" aria-label="%s" aria-expanded="false">%s</button>',
-                /* translators: %s: Post title. */
-                esc_attr(sprintf(__('Quick edit &#8220;%s&#8221; inline', 'spoko-headless-rest-api'), $post->post_title)),
-                esc_html__('Quick Edit', 'spoko-headless-rest-api')
-            );
-        }
-        return $actions;
     }
 
     public function addExcerptColumn($columns): array
@@ -158,7 +115,8 @@ class PageExcerpt
             
             wp_update_post([
                 'ID' => $post_id,
-                'post_excerpt' => sanitize_textarea_field(wp_unslash($_POST['excerpt']))
+                // wp_update_post() unslashes, so the sanitized value is slashed again.
+                'post_excerpt' => wp_slash(sanitize_textarea_field(wp_unslash($_POST['excerpt'])))
             ]);
 
             add_action('wp_ajax_inline-save', [$this, 'saveQuickEdit'], 1);

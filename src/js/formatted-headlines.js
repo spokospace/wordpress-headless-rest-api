@@ -3,6 +3,37 @@ document.addEventListener('DOMContentLoaded', function () {
     const preview = document.getElementById('formatted_headline_preview');
     const insertTitleButton = document.getElementById('insert-title');
 
+    // The tags the server keeps when it saves the headline (FormattedHeadlines::ALLOWED_HTML).
+    const ALLOWED_TAGS = ['B', 'STRONG', 'BR', 'SPAN', 'SUB', 'SUP', 'SMALL', 'EM', 'I', 'MARK', 'NOBR'];
+
+    // Copies of a node's children with only the allowed tags and their class; other tags leave their text.
+    function copyAllowed(node) {
+        return Array.from(node.childNodes).flatMap(function (child) {
+            if (child.nodeType === Node.TEXT_NODE) {
+                return [document.createTextNode(child.data)];
+            }
+            if (child.nodeType !== Node.ELEMENT_NODE) {
+                return [];
+            }
+            const children = copyAllowed(child);
+            if (!ALLOWED_TAGS.includes(child.tagName)) {
+                return children;
+            }
+            const copy = document.createElement(child.tagName);
+            if (child.className) {
+                copy.className = child.className;
+            }
+            copy.append(...children);
+            return [copy];
+        });
+    }
+
+    // Shows the headline as it will be saved. DOMParser's document is inert: nothing in it loads or runs.
+    function renderPreview(html) {
+        if (preview) {
+            preview.replaceChildren(...copyAllowed(new DOMParser().parseFromString(html, 'text/html').body));
+        }
+    }
 
     // Function to wrap the selected text with HTML tags
     function wrapSelection(tag) {
@@ -26,10 +57,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const cursorPos = before.length + `<${tag}>`.length + selectedText.length;
         headlineTextarea.setSelectionRange(cursorPos, cursorPos);
 
-        // Refresh the preview (innerHTML of the preview container)
-        if (preview) {
-            preview.innerHTML = headlineTextarea.value;
-        }
+        renderPreview(headlineTextarea.value);
     }
 
     // Button for inserting <b> tag
@@ -51,12 +79,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // Update the preview in real time as the user types
     if (headlineTextarea) {
         headlineTextarea.addEventListener('input', function () {
-            const textareaValue = headlineTextarea.value;
-
-            // Dynamically update the HTML preview
-            if (preview) {
-                preview.innerHTML = textareaValue;
-            }
+            renderPreview(headlineTextarea.value);
         });
     }
 
@@ -73,7 +96,7 @@ document.addEventListener('DOMContentLoaded', function () {
             const postTitle = getPostTitle();
             if (postTitle) {
                 headlineTextarea.value = postTitle;
-                preview.innerHTML = postTitle;
+                renderPreview(postTitle);
             }
         });
     }

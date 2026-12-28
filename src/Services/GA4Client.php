@@ -25,8 +25,6 @@ class GA4Client
     public const CREDENTIALS_CONSTANT = 'SPOKO_REST_GA4_CREDENTIALS';
 
     private ?array $credentials = null;
-    private ?string $accessToken = null;
-    private string $lastError = '';
 
     public function __construct(
         private ErrorLogger $logger
@@ -44,103 +42,15 @@ class GA4Client
     {
         $credentials = $this->getCredentials();
         if (!$credentials) {
-            $this->lastError = 'No credentials configured';
             return [];
         }
 
         $accessToken = $this->getAccessToken($credentials);
         if (!$accessToken) {
-            $this->lastError = 'Failed to obtain access token: ' . $this->lastError;
             return [];
         }
 
         return $this->runReport($propertyId, $accessToken, $period, $limit);
-    }
-
-    /**
-     * Get debug info for troubleshooting
-     */
-    public function getDebugInfo(string $propertyId): array
-    {
-        $info = [
-            'property_id' => $propertyId,
-            'has_credentials' => false,
-            'credentials_email' => null,
-            'token_obtained' => false,
-            'token_error' => null,
-            'api_error' => null,
-        ];
-
-        $credentials = $this->getCredentials();
-        if ($credentials) {
-            $info['has_credentials'] = true;
-            $info['credentials_email'] = $credentials['client_email'] ?? 'missing';
-        } else {
-            $info['token_error'] = 'No credentials';
-            return $info;
-        }
-
-        $accessToken = $this->getAccessToken($credentials);
-        if ($accessToken) {
-            $info['token_obtained'] = true;
-        } else {
-            $info['token_error'] = $this->lastError;
-            return $info;
-        }
-
-        // Try API call
-        $this->runReport($propertyId, $accessToken, '1d', 1);
-        $info['api_error'] = $this->lastError ?: 'none';
-
-        return $info;
-    }
-
-    /**
-     * Test connection to GA4 API
-     *
-     * @param string $propertyId GA4 Property ID
-     * @return array ['success' => bool, 'message' => string, 'property_name' => ?string]
-     */
-    public function testConnection(string $propertyId): array
-    {
-        $credentials = $this->getCredentials();
-        if (!$credentials) {
-            return [
-                'success' => false,
-                'message' => 'No credentials configured. Please add your Service Account JSON.',
-                'property_name' => null
-            ];
-        }
-
-        $accessToken = $this->getAccessToken($credentials);
-        if (!$accessToken) {
-            return [
-                'success' => false,
-                'message' => 'Failed to authenticate with Google. Check your Service Account credentials.',
-                'property_name' => null
-            ];
-        }
-
-        // Try a minimal report to verify property access
-        $result = $this->runReport($propertyId, $accessToken, '1d', 1);
-
-        if ($result === []) {
-            // Check if it's an empty result or an error
-            $lastError = $this->getLastError();
-            if ($lastError) {
-                return [
-                    'success' => false,
-                    'message' => "API Error: {$lastError}",
-                    'property_name' => null
-                ];
-            }
-        }
-
-        return [
-            'success' => true,
-            'message' => 'Successfully connected to GA4 property.',
-            'property_name' => "Property {$propertyId}"
-        ];
     }
 
     /**
@@ -221,7 +131,7 @@ class GA4Client
         ]);
 
         if (is_wp_error($response)) {
-            $this->lastError = 'Token request failed: ' . $response->get_error_message();
+            $this->logger->logError('GA4: Token request failed', ['error' => $response->get_error_message()]);
             return null;
         }
 
@@ -245,8 +155,7 @@ class GA4Client
             $expiresIn - 300
         );
 
-        $this->accessToken = $body['access_token'];
-        return $this->accessToken;
+        return $body['access_token'];
     }
 
     /**
@@ -340,7 +249,6 @@ class GA4Client
             $this->logger->logError('GA4: Report request failed', [
                 'error' => $response->get_error_message()
             ]);
-            $this->lastError = $response->get_error_message();
             return [];
         }
 
@@ -353,16 +261,10 @@ class GA4Client
                 'status' => $statusCode,
                 'error' => $errorMessage
             ]);
-            $this->lastError = $errorMessage;
             return [];
         }
 
         return $this->parseReportResponse($body);
-    }
-
-    private function getLastError(): string
-    {
-        return $this->lastError;
     }
 
     /**
@@ -412,7 +314,6 @@ class GA4Client
             '14d' => 14,
             '30d' => 30,
             '90d' => 90,
-            '1d' => 1,
             default => 30
         };
 

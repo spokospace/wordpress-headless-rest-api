@@ -36,7 +36,7 @@ src/
 │   ├── TranslationCache.php # Cached translations_data
 │   └── GA4Client.php       # Google Analytics 4 API client
 └── Helpers/
-    └── LinkHelper.php      # URL utilities
+    └── PostAccess.php      # May the visitor see or read a post
 ```
 
 ## Key Features

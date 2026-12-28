@@ -92,7 +92,7 @@ final class Plugin extends Singleton
     private function initFeatures(): void
     {
         $this->features = [
-            new TermOrder($this->logger),
+            new TermOrder(),
             new PostFields($this->logger, $this->cache),
             new TaxonomyFields($this->logger, $this->cache),
             new PolylangSupport(),

@@ -200,6 +200,11 @@ class FormattedHeadlines
             return false;
         }
 
+        // Only the post being edited, not another one saved in the same request (a synced translation).
+        if (!isset($_POST['post_ID']) || absint(wp_unslash($_POST['post_ID'])) !== $postId) {
+            return false;
+        }
+
         $postType = isset($_POST['post_type']) ? sanitize_key(wp_unslash($_POST['post_type'])) : '';
         $capability = in_array($postType, ['page', 'post'], true)
             ? "edit_{$postType}"
@@ -275,6 +280,8 @@ class FormattedHeadlines
             !isset($_POST['formatted_headline'], $_POST[self::TERM_NONCE_FIELD])
             || !wp_verify_nonce(sanitize_key(wp_unslash($_POST[self::TERM_NONCE_FIELD])), self::TERM_NONCE)
             || !current_user_can('edit_term', $termId)
+            // The edit form names its term: not another one saved in the same request.
+            || (isset($_POST['tag_ID']) && absint(wp_unslash($_POST['tag_ID'])) !== $termId)
         ) {
             return;
         }

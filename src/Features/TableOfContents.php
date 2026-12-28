@@ -12,15 +12,10 @@ class TableOfContents
 {
     private const REST_NAMESPACE = 'spoko/v1';
     private const REST_ROUTE = '/(?P<type>posts|pages)/(?P<id>\d+)/toc';
-    private array $collisionCollector = [];
 
     public function __construct(
         private ErrorLogger $logger
-    ) {
-        // FIXED: Remove hooks from constructor - causes timing issues
-        // REMOVED: add_action('rest_api_init', [$this, 'registerRestRoutes']);
-        // REMOVED: add_action('init', [$this, 'initHooks']);
-    }
+    ) {}
 
     /**
      * Register REST API fields and filters (called from rest_api_init)
@@ -40,8 +35,12 @@ class TableOfContents
         add_filter('rest_prepare_page', [$this, 'addHeaderAnchorsToRestAPI'], 20, 3);
     }
 
-    public function registerRestRoutes(): void 
+    public function registerRestRoutes(): void
     {
+        if (!get_option('spoko_rest_toc_enabled', true)) {
+            return;
+        }
+
         register_rest_route(
             self::REST_NAMESPACE,
             self::REST_ROUTE,
@@ -52,6 +51,7 @@ class TableOfContents
                 'args' => [
                     'type' => [
                         'required' => true,
+                        'type' => 'string',
                         'enum' => ['posts', 'pages']
                     ],
                     'id' => [
@@ -62,8 +62,6 @@ class TableOfContents
             ]
         );
     }
-
-    // REMOVED: initHooks() method - no longer needed
 
     public function getTableOfContents(\WP_REST_Request $request): \WP_REST_Response
     {
@@ -103,8 +101,6 @@ class TableOfContents
             return $content;
         }
 
-        // Reset collision collector
-        $this->collisionCollector = [];
         $usedIds = [];
         $idCounters = [];
         $headingHierarchy = []; // Track heading hierarchy for contextual IDs
@@ -264,46 +260,6 @@ class TableOfContents
         return $response;
     }
 
-    private function extractHeadings(string $content): array
-    {
-        $headings = [];
-        $this->collisionCollector = [];
-
-        // Find all headers (h1-h6)
-        preg_match_all('/<h([1-6])(.*?)>(.*?)<\/h\1>/i', $content, $matches, PREG_SET_ORDER);
-
-        $currentLevel = 0;
-        $structure = [];
-        $stack = [&$structure];
-
-        foreach ($matches as $match) {
-            $level = (int)$match[1];
-            $title = wp_strip_all_tags($match[3]);
-            $title_html = $match[3]; // Preserve HTML formatting
-            $anchor = $this->generateAnchorId($title);
-
-            $item = [
-                'title' => $title,
-                'title_html' => $title_html,
-                'anchor' => $anchor,
-                'level' => $level,
-                'children' => []
-            ];
-
-            while ($level <= $currentLevel) {
-                array_pop($stack);
-                $currentLevel--;
-            }
-
-            $currentParent = &$stack[count($stack) - 1];
-            $currentParent[] = $item;
-            $stack[] = &$currentParent[count($currentParent) - 1]['children'];
-            $currentLevel = $level;
-        }
-
-        return $structure;
-    }
-
     /**
      * Extract headings from content that already has ID attributes added
      * This ensures the TOC uses the exact same IDs as in the processed content
@@ -347,26 +303,6 @@ class TableOfContents
         return $structure;
     }
 
-    private function generateAnchorId(string $text): string
-    {
-        // Convert to lowercase and transliterate
-        $baseAnchor = $this->slugify($text);
-        
-        // Handle collisions - increment counter for each occurrence
-        if (isset($this->collisionCollector[$baseAnchor])) {
-            // This is a duplicate, increment the counter
-            $this->collisionCollector[$baseAnchor]++;
-            $anchor = $baseAnchor . '-' . $this->collisionCollector[$baseAnchor];
-        } else {
-            // First occurrence - initialize counter and use base anchor
-            $this->collisionCollector[$baseAnchor] = 1;
-            $anchor = $baseAnchor;
-        }
-
-        return $anchor;
-    }
-    
-
     private function slugify(string $text): string
     {
         // Handle Polish characters manually if transliterator is not available
@@ -382,7 +318,7 @@ class TableOfContents
         
         // Try to use transliterator if available, otherwise use manual replacements
         if (class_exists('Transliterator')) {
-            $text = transliterator_transliterate('Any-Latin; Latin-ASCII', $text);
+            $text = transliterator_transliterate('Any-Latin; Latin-ASCII', $text) ?: $text; // False on broken UTF-8.
         }
         
         // Convert to lowercase

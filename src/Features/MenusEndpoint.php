@@ -18,7 +18,7 @@ use WP_Error;
  * - GET /wp-json/spoko/v1/navbar/{lang} - Get navbar menu for a language of the site (see languages())
  * - GET /wp-json/spoko/v1/menus - List menus: all of them for users who can edit_theme_options,
  *   only the navbar menus mapped in the settings for everyone else
- * - GET /wp-json/spoko/v1/menus/{slug} - Get any menu by slug
+ * - GET /wp-json/spoko/v1/menus/{slug} - Get one of those menus, by slug or ID, with its items
  */
 class MenusEndpoint
 {

@@ -12,12 +12,17 @@ defined('ABSPATH') || exit;
  *
  * - The content stamp moves on save_post (not revisions or autosaves), on CONTENT_ACTIONS and on
  *   writes of CONTENT_META_KEYS; other meta writes, such as the editor's lock, do not move it.
- * - The settings stamp moves on "Clear cache" and when an option that shapes the output changes.
+ * - The settings stamp moves on "Clear cache" and when an option that shapes the output changes. The
+ *   GA4 pageviews, kept as transients, are deleted then.
  */
 final class CacheVersion
 {
     /** The object cache group of every entry the plugin stores. */
     public const GROUP = 'spoko_rest_api';
+
+    /** GA4 pageviews (GA4PopularPosts), one transient per period: this prefix and the period. */
+    public const PAGEVIEWS_TRANSIENT = 'spoko_rest_ga4_pageviews_';
+    public const PAGEVIEWS_PERIODS = ['7d', '14d', '30d', '90d'];
 
     /** Holds only the content stamp, so "Clear cache" can flush GROUP without touching it. */
     private const CONTENT_GROUP = 'spoko_rest_api_content';
@@ -82,17 +87,11 @@ final class CacheVersion
     }
 
     /**
-     * Key for $name. With $content (the default) it changes with posts and terms too; without, only
-     * with the settings stamp.
+     * Key for $name, which changes with the settings, posts and terms.
      */
-    public static function key(string $name, bool $content = true): string
+    public static function key(string $name): string
     {
-        $stamp = self::stamp(self::GROUP);
-        if ($content) {
-            $stamp .= '|' . self::stamp(self::CONTENT_GROUP);
-        }
-
-        return $name . ':' . md5($stamp);
+        return $name . ':' . md5(self::stamp(self::GROUP) . '|' . self::stamp(self::CONTENT_GROUP));
     }
 
     /**
@@ -104,7 +103,15 @@ final class CacheVersion
         if (wp_cache_supports('flush_group')) {
             wp_cache_flush_group(self::GROUP);
         }
+        self::bumpSettings();
+    }
+
+    private static function bumpSettings(): void
+    {
         self::bump(self::GROUP);
+        foreach (self::PAGEVIEWS_PERIODS as $period) {
+            delete_transient(self::PAGEVIEWS_TRANSIENT . $period);
+        }
     }
 
     /**
@@ -138,7 +145,7 @@ final class CacheVersion
             : in_array($option, self::WATCHED_OPTIONS, true);
 
         if ($shapesOutput) {
-            self::bump(self::GROUP);
+            self::bumpSettings();
         }
     }
 

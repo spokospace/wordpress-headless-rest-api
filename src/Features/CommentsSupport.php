@@ -36,6 +36,11 @@ class CommentsSupport
 
     public function sendCommentNotification(int $comment_id, \WP_Comment $comment): void
     {
+        // Editor notes (WordPress 6.9) are stored as comments; core sends their emails itself.
+        if ($comment->comment_type === 'note') {
+            return;
+        }
+
         try {
             // For approved comments: notify post author
             if ($comment->comment_approved === '1') {

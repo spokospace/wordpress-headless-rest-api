@@ -27,6 +27,10 @@ namespace {
     $GLOBALS['multisite'] = false;
     $GLOBALS['now'] = 1_700_000_000;
     $GLOBALS['cache_ttl'] = [];
+    $GLOBALS['transients'] = [];
+    $GLOBALS['transient_ttl'] = [];
+    $GLOBALS['logged_in'] = false;
+    $GLOBALS['excerpt_suffix'] = '';
 
     // Options, per site, firing the same actions as core.
     function get_option($name, $default = false) { return $GLOBALS['options'][$GLOBALS['blog']][$name] ?? $default; }
@@ -58,6 +62,12 @@ namespace {
     function wp_cache_add($key, $value, $group = '', $expire = 0) { return wp_cache_get($key, $group) === false && wp_cache_set($key, $value, $group, $expire); }
     function wp_cache_delete($key, $group = '') { unset($GLOBALS['object_cache'][$GLOBALS['blog']][$group][$key]); return true; }
     function wp_cache_supports($feature) { return false; }
+    // Transients, which outlive the request also without a persistent object cache.
+    function get_transient($name) { return $GLOBALS['transients'][$name] ?? false; }
+    function set_transient($name, $value, $expire = 0) { $GLOBALS['transients'][$name] = $value; $GLOBALS['transient_ttl'][$name] = $expire; return true; }
+    function delete_transient($name) { unset($GLOBALS['transients'][$name]); return true; }
+    function is_user_logged_in() { return $GLOBALS['logged_in']; }
+    function wp_date($format, $time) { return gmdate($format, $time); }
     // The actions core fires on a post save and on wp_set_object_terms() (a Polylang link).
     function save_post_stub(int $id, string $status) { $GLOBALS['posts'][$id]->post_status = $status; do_action('save_post', $id, $GLOBALS['posts'][$id], true); }
     function link_translation_stub() { do_action('set_object_terms', 10, [5], [5], 'post_translations', false, []); }
@@ -78,7 +88,7 @@ namespace {
     function get_post_datetime($post) { return null; }
     function get_post_thumbnail_id($id) { return 0; }
     function has_post_thumbnail($id) { return false; }
-    function get_the_excerpt($post) { return "Excerpt of {$post->post_name}"; }
+    function get_the_excerpt($post) { return "Excerpt of {$post->post_name}{$GLOBALS['excerpt_suffix']}"; }
     function apply_filters($hook, $value, ...$args) { return $value; }
     function wp_get_post_categories($id, $args = []) { return []; }
 
@@ -133,7 +143,7 @@ namespace {
 }
 
 namespace Spoko\EnhancedRestAPI\Features {
-    // TermOrder reads the clock through time(); the stub lets a test move it.
+    // TermOrder and GA4PopularPosts read the clock through time(); the stub lets a test move it.
     function time(): int { return \time_stub(); }
 }
 
@@ -210,6 +220,20 @@ namespace Spoko\EnhancedRestAPI\Tests {
     check('the first request asks GA4 and lists both posts', $ids() === [20, 21] && $ga4->calls === 1);
     $response = $popular->getPopularPosts($request)->data;
     check('the next request is served from the cache', $response['cached'] === true && $ga4->calls === 1);
+    check('cached_at is when GA4 was asked, not now', $response['cached_at'] === gmdate('c', $GLOBALS['now']));
+    $GLOBALS['object_cache'] = [];
+    $response = $popular->getPopularPosts($request)->data;
+    check('audit: without a persistent object cache the next request does not ask GA4 either',
+        $response['cached'] === true && count($response['posts']) === 2 && $ga4->calls === 1);
+    // Plugins may filter an excerpt by the reader: a member's list must not reach the guests.
+    $cache->clear();
+    $firstExcerpt = fn() => $popular->getPopularPosts($request)->data['posts'][0]['excerpt']['rendered'];
+    [$GLOBALS['logged_in'], $GLOBALS['excerpt_suffix']] = [true, ' for members'];
+    $member = $firstExcerpt();
+    [$GLOBALS['logged_in'], $GLOBALS['excerpt_suffix']] = [false, ''];
+    check("audit: a logged-in reader's list is not cached for guests",
+        $member === 'Excerpt of popular-one for members' && $firstExcerpt() === 'Excerpt of popular-one');
+    $ga4->calls = 1;
     save_post_stub(21, 'private');
     check('a post made private leaves the list at once, without asking GA4 again', $ids() === [20] && $ga4->calls === 1);
     $GLOBALS['posts'][20]->post_title = 'Renamed';
@@ -232,21 +256,19 @@ namespace Spoko\EnhancedRestAPI\Tests {
     $cache->clear();
     $ids();
     $ids();
-    $pageviewsTtl = array_filter($GLOBALS['cache_ttl'][CacheVersion::GROUP], fn($key) => str_starts_with($key, 'ga4_pageviews_'), ARRAY_FILTER_USE_KEY);
+    $pageviewsTtl = fn() => $GLOBALS['transient_ttl'][CacheVersion::PAGEVIEWS_TRANSIENT . '30d'];
     check('a failed GA4 report is kept for 5 minutes, not asked again on every request',
-        $ga4->calls === 4 && end($pageviewsTtl) === 5 * MINUTE_IN_SECONDS);
+        $ga4->calls === 4 && $pageviewsTtl() === 5 * MINUTE_IN_SECONDS);
     $ga4->rows = [['path' => '/20/', 'pageviews' => 50]];
     $cache->clear();
     $ids();
-    $pageviewsTtl = array_filter($GLOBALS['cache_ttl'][CacheVersion::GROUP], fn($key) => str_starts_with($key, 'ga4_pageviews_'), ARRAY_FILTER_USE_KEY);
-    check('a GA4 report is kept for the configured hours', end($pageviewsTtl) === 6 * HOUR_IN_SECONDS);
-
+    check('a GA4 report is kept for the configured hours', $pageviewsTtl() === 6 * HOUR_IN_SECONDS);
 
     // term_order: the column check is stored, redone daily and after forgetColumnCheck().
     $GLOBALS['terms'][5] = new \WP_Term();
     $GLOBALS['terms'][5]->term_order = 7;
     $GLOBALS['term_meta'][5]['term_order'] = '3';
-    $order = fn() => (new TermOrder($logger))->getTermOrder(['id' => 5]);
+    $order = fn() => (new TermOrder())->getTermOrder(['id' => 5]);
     $wpdb = $GLOBALS['wpdb'];
     check('with the column, term_order is the column value', $order() === 7 && $wpdb->queries === 1);
     $order();
