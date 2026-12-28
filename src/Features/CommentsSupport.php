@@ -36,8 +36,9 @@ class CommentsSupport
 
     public function sendCommentNotification(int $comment_id, \WP_Comment $comment): void
     {
-        // Editor notes (WordPress 6.9) are stored as comments; core sends their emails itself.
-        if ($comment->comment_type === 'note') {
+        // Only ordinary comments. Editor notes (WordPress 6.9) and reactions to them (7.2) are stored
+        // as comments too: core sends the emails for notes itself and none for reactions.
+        if (!in_array($comment->comment_type, ['', 'comment'], true)) {
             return;
         }
 

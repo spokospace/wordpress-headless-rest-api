@@ -340,8 +340,15 @@ namespace Spoko\EnhancedRestAPI\Tests {
 
     $GLOBALS['mails'] = [];
     $comments = new CommentsSupport($logger);
-    $comments->sendCommentNotification(1, new \WP_Comment('note', '0'));
-    check('audit: an editor note emails nobody', $GLOBALS['mails'] === []);
+    // Core stores a note and a reaction as approved; any other type is not an ordinary comment either.
+    foreach (['note', 'reaction', 'order_note'] as $type) {
+        $comments->sendCommentNotification(1, new \WP_Comment($type, '1'));
+        $comments->sendCommentNotification(1, new \WP_Comment($type, '0'));
+    }
+    check('audit: an editor note, a reaction or another comment type emails nobody', $GLOBALS['mails'] === []);
+    $comments->sendCommentNotification(4, new \WP_Comment('', '1'));
+    check('audit: a comment without a type (stored before WordPress 5.5) counts as a comment', $GLOBALS['mails'] === ['author 4']);
+    $GLOBALS['mails'] = [];
     $comments->sendCommentNotification(2, new \WP_Comment('comment', '0'));
     $comments->sendCommentNotification(3, new \WP_Comment('comment', '1'));
     check('audit: comments still email the moderators or the author', $GLOBALS['mails'] === ['moderator 2', 'author 3']);
