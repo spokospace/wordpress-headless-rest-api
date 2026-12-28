@@ -80,8 +80,8 @@ class PostFields
     /**
      * Read from the post, not from the response's `author`: `_fields` leaves that out unless it
      * asks for it (core keeps only `id`). Post types without author support have no `author` in
-     * core's response either: null, as before. The author of an attachment is null too when core would
-     * not show that user to the visitor (canSeeAuthor()).
+     * core's response either: null, as before. Null too when core would not show that user to the
+     * visitor (canSeeAuthor()): the uploader of a media item, the author of a post in another status.
      */
     public function getAuthorData(array $post): ?array
     {
@@ -94,7 +94,7 @@ class PostFields
             $author_id = (int) $postObject->post_author;
             $author = get_userdata($author_id);
 
-            if (!$author || ($postObject->post_status === 'inherit' && !$this->canSeeAuthor($author_id))) {
+            if (!$author || ($postObject->post_status !== 'publish' && !$this->canSeeAuthor($author_id))) {
                 return null;
             }
 
@@ -115,11 +115,14 @@ class PostFields
 
     /**
      * Core's rule for /wp/v2/users/{id}: visitors see only users with a published post. A published
-     * post proves that by itself, but media does not: its uploader may have published nothing.
+     * post proves that by itself. Media (status `inherit`) and a post in a public status of another
+     * plugin do not: their author may have published nothing. The answer depends on who asks.
      */
     private function canSeeAuthor(int $userId): bool
     {
-        return $this->publicAuthors[$userId] ??= current_user_can('edit_user', $userId)
+        $key = get_current_blog_id() . ':' . get_current_user_id() . ':' . $userId;
+
+        return $this->publicAuthors[$key] ??= current_user_can('edit_user', $userId)
             || current_user_can('list_users')
             || (int) count_user_posts($userId, get_post_types(['show_in_rest' => true])) > 0;
     }

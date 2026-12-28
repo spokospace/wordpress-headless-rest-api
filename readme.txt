@@ -22,7 +22,7 @@ Every feature can be turned off on its settings screen in wp-admin (**Settings â
 
 On `/wp/v2/posts`, `/wp/v2/pages` and every other public post type:
 
-* `author_data`: ID, name, slug, avatar URL, description and the relative link to the author archive. On media it is `null` for visitors when the uploader has no published post, as core hides such users.
+* `author_data`: ID, name, slug, avatar URL, description and the relative link to the author archive. On media, and on a post in a status other than `publish`, it is `null` for visitors when that user has no published post, as core hides such users.
 * `featured_image_urls`: the featured image in every registered size.
 * `relative_link`: the permalink without the host, for example `/blog/post-title/`. The core `link` field becomes relative too.
 * `read_time`: estimated reading time, for example `5 min read`.
@@ -143,11 +143,12 @@ Google's [Terms of Service](https://policies.google.com/terms), [Google Analytic
 * Security: `translations_data` on posts and pages lists only published translations. Draft, pending, private and scheduled translations are no longer returned (they were visible to guests), and a password-protected translation's excerpt is empty.
 * Security: `GET /spoko/v1/menus` and `GET /spoko/v1/menus/{slug}` serve guests only the menus mapped as navbars in the settings (any other menu gets `404`), unless the user can `edit_theme_options`. A menu item that links to a draft, private or scheduled post is left out for visitors who cannot see that post.
 * Security: menu items from `/spoko/v1/menus/{slug}` and `/spoko/v1/navbar/{lang}` carry only the ACF fields that ACF itself shows in the REST API: the field group needs **Show in REST API** switched on (ACF 5.11 or newer), and values come in ACF's REST format (e.g. an image as its ID, unless the `rest_api_format` setting is `standard`). Before, every ACF field of the item was returned.
-* Security: `author_data` of a media item is `null` for visitors when the uploader has no published post. Core hides such users from guests (`/wp/v2/users/{id}` answers `401`); before, their name, slug and description were returned.
+* Security: `author_data` of a media item, or of a post in a status other than `publish` (a public status added by another plugin), is `null` for visitors when that user has no published post. Core hides such users from guests (`/wp/v2/users/{id}` answers `401`); before, their name, slug and description were returned.
 * Security: the popular posts list is cached for everyone only when a guest's request builds it, so an excerpt that another plugin extends for logged-in readers does not reach guests.
 * Security: `orderby` of `GET /spoko/v1/posts/{id}/related` accepts only `date`, `title`, `menu_order` and `rand`; anything else is rejected with `400 rest_invalid_param`.
 * Security: the headline preview in the editor shows only the allowed tags, without running anything else in the text.
 * Security: `GET /spoko/v1/posts/{id}/toc`, `GET /spoko/v1/pages/{id}/toc` and `GET /spoko/v1/posts/{id}/related` answer `404` for a post the visitor cannot read (draft, private, scheduled, or password-protected without `edit_post`).
+* Security: the table of contents and the excerpts of related and popular posts are rendered with that post as the global post, as core's posts endpoint does. A plugin that restricts content by the current post (a membership or paywall plugin) now restricts them too; before, a member-only post's headings and the start of its text could be returned to guests.
 * Security: `lang` of `GET /spoko/v1/posts/popular` must be a registered Polylang language slug (or empty); anything else is rejected with `400 rest_invalid_param`. Without Polylang, a lowercase slug is accepted and ignored.
 * Security: the popular posts list, cached for every reader, shows an empty excerpt for a password-protected post (as core REST does); before, the first reader's password cookie decided what everyone saw.
 * Security: GA4 Service Account credentials can come from the `SPOKO_REST_GA4_CREDENTIALS` constant in wp-config.php (the JSON itself, or the path to a JSON file outside the web root); the key saved on the settings page is used only when the constant is not defined.

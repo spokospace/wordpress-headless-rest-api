@@ -90,6 +90,7 @@ namespace {
     function has_post_thumbnail($id) { return false; }
     function get_the_excerpt($post) { return "Excerpt of {$post->post_name}{$GLOBALS['excerpt_suffix']}"; }
     function apply_filters($hook, $value, ...$args) { return $value; }
+    function setup_postdata($post) { return true; }
     function wp_get_post_categories($id, $args = []) { return []; }
 
     // Terms and the database, for the term_order column check.
@@ -119,7 +120,7 @@ namespace {
 
     $src = dirname(__DIR__) . '/src';
     foreach (['Services/ErrorLogger', 'Services/CacheVersion', 'Services/TranslationCache',
-        'Services/GA4Client', 'Features/GA4PopularPosts', 'Features/TermOrder'] as $file) {
+        'Services/GA4Client', 'Helpers/PostContext', 'Features/GA4PopularPosts', 'Features/TermOrder'] as $file) {
         require "$src/$file.php";
     }
 

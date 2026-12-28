@@ -5,7 +5,7 @@ namespace Spoko\EnhancedRestAPI\Features;
 
 defined('ABSPATH') || exit;
 
-use Spoko\EnhancedRestAPI\Helpers\PostAccess;
+use Spoko\EnhancedRestAPI\Helpers\{PostAccess, PostContext};
 use Spoko\EnhancedRestAPI\Services\ErrorLogger;
 
 class TableOfContents
@@ -76,10 +76,10 @@ class TableOfContents
                 return new \WP_REST_Response(['error' => 'Post not found'], 404);
             }
 
-            // Get the processed content with anchors already added
-            // Core's filter: the TOC reads the rendered content.
+            // Core's filter: the TOC reads the rendered content, anchors included. With the post as the
+            // global post, so a plugin that restricts the content restricts its headings too.
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
-            $content = apply_filters('the_content', $post->post_content);
+            $content = PostContext::with($post, static fn() => apply_filters('the_content', $post->post_content));
             $toc = $this->extractHeadingsFromProcessedContent($content);
 
             return new \WP_REST_Response([
