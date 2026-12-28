@@ -277,15 +277,42 @@ class MenusEndpoint
             $formatted['slug'] = $this->getObjectSlug($item);
         }
 
-        // Add ACF fields if available
-        if (function_exists('get_fields')) {
-            $acf_fields = get_fields($item->ID);
-            if ($acf_fields) {
-                $formatted['acf'] = $acf_fields;
-            }
+        $acf_fields = self::publicAcfFields((int) $item->ID);
+        if ($acf_fields) {
+            $formatted['acf'] = $acf_fields;
         }
 
         return $formatted;
+    }
+
+    /**
+     * The ACF fields of a menu item that ACF itself would show in the REST API. The menu endpoints
+     * are public, so they follow ACF's own rules: the REST API is on in ACF, the field group has
+     * "Show in REST API" switched on, and the field type may appear there. ACF's REST format also
+     * keeps user data and linked posts out (they come as IDs).
+     *
+     * Only ACF 5.11 and newer has these settings; an older version shows no fields.
+     *
+     * @return array<string, mixed>
+     */
+    private static function publicAcfFields(int $itemId): array
+    {
+        if (!function_exists('acf_format_value_for_rest') || !acf_get_setting('rest_api_enabled')) {
+            return [];
+        }
+
+        $public = [];
+        // Raw values (false): ACF formats them for REST below.
+        foreach (get_field_objects($itemId, false) ?: [] as $name => $field) {
+            $group = acf_get_field_group($field['parent']);
+            $type = acf_get_field_type($field['type']);
+
+            if (!empty($group['show_in_rest']) && !empty($type->show_in_rest)) {
+                $public[$name] = acf_format_value_for_rest($field['value'], $itemId, $field, acf_get_setting('rest_api_format'));
+            }
+        }
+
+        return $public;
     }
 
     /**

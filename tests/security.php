@@ -21,6 +21,10 @@ namespace {
     $GLOBALS['translations'] = [];
     $GLOBALS['cache'] = [];
     $GLOBALS['menus'] = [];
+    $GLOBALS['menuItems'] = [];
+    $GLOBALS['acfObjects'] = [];
+    $GLOBALS['acfGroups'] = [];
+    $GLOBALS['acfSettings'] = ['rest_api_enabled' => true, 'rest_api_format' => 'light'];
 
     function get_option($name, $default = false) { return $GLOBALS['options'][$name] ?? $default; }
     function current_user_can($cap) { return in_array($cap, $GLOBALS['can'], true); }
@@ -51,6 +55,13 @@ namespace {
     function get_avatar_url($id) { return 'https://avatar.example/jan'; }
     function get_author_posts_url($id, $nicename = '') { return 'https://blog.example/author/' . $nicename . '/'; }
     function wp_get_nav_menus() { return $GLOBALS['menus']; }
+    function wp_get_nav_menu_items($menu) { return $GLOBALS['menuItems']; }
+    // Like ACF: false when the item has no fields; top-level fields keyed by name, each with its group in `parent`.
+    function get_field_objects($id, $format = true) { return $GLOBALS['acfObjects'][$id] ?? false; }
+    function acf_get_field_group($ref) { return $GLOBALS['acfGroups'][$ref] ?? false; }
+    function acf_get_field_type($type) { return $type === 'unknown' ? null : (object) ['show_in_rest' => $type !== 'message']; }
+    function acf_get_setting($name) { return $GLOBALS['acfSettings'][$name] ?? null; }
+    function acf_format_value_for_rest($value, $id, $field, $format = 'light') { return "$format:$value"; }
     function absint($value) { return abs((int) $value); }
     function _prime_post_caches($ids, $terms = true, $meta = true) {}
     function wp_parse_url($url) { return parse_url($url); }
@@ -271,6 +282,39 @@ namespace Spoko\EnhancedRestAPI\Tests {
     check('review-1 TOC of a post under /pages/ is 404', $tocStatus('pages', 50) === 404);
     check('review-1 related posts of a page is 404', $relatedStatus(55) === 404);
     check('review-1 TOC of a missing post is 404', $tocStatus('posts', 999) === 404);
+
+    // Review round 2: a menu item shows only the ACF fields ACF itself would show in the REST API.
+    $GLOBALS['options'] = ['spoko_rest_menus_navbar_pl' => 'pl-menu', 'spoko_rest_menus_navbar_en' => 'en-menu'];
+    $GLOBALS['menuItems'] = [(object) [
+        'ID' => 900, 'title' => 'Home', 'url' => 'https://blog.example/', 'target' => '', 'attr_title' => '', 'description' => '',
+        'classes' => [], 'xfn' => '', 'menu_order' => 1, 'type' => 'custom', 'object' => 'custom', 'object_id' => 900, 'menu_item_parent' => 0,
+    ]];
+    $GLOBALS['acfGroups'] = [10 => ['show_in_rest' => 1], 11 => ['show_in_rest' => 0], 'group_local' => ['key' => 'group_local']];
+    $field = fn(string $value, int|string $parent, string $type = 'text'): array => ['value' => $value, 'parent' => $parent, 'type' => $type];
+    $GLOBALS['acfObjects'][900] = [
+        'icon' => $field('home', 10),
+        'internal_note' => $field('do not publish', 11),
+        'group_without_setting' => $field('x', 'group_local'),
+        'missing_group' => $field('x', 'group_gone'),
+        'type_not_in_rest' => $field('x', 10, 'message'),
+        'unknown_type' => $field('x', 10, 'unknown'),
+    ];
+    $GLOBALS['can'] = [];
+    $acf = fn(): array => [
+        $endpoint->getMenu(new \WP_REST_Request(['slug' => 'pl-menu']))->data['items'][0]['acf'] ?? null,
+        $endpoint->getNavbarMenu(new \WP_REST_Request(['lang' => 'pl']))->data['items'][0]['acf'] ?? null,
+    ];
+    $only = ['icon' => 'light:home'];
+    check('review-2 /menus/{slug} and /navbar/{lang} show only fields allowed in REST, in the REST format', $acf() === [$only, $only]);
+    $GLOBALS['acfSettings']['rest_api_format'] = 'standard';
+    check('review-2 the format follows the ACF setting', $acf()[0] === ['icon' => 'standard:home']);
+    $GLOBALS['acfSettings']['rest_api_enabled'] = false;
+    check('review-2 no fields when the REST API is off in ACF', $acf() === [null, null]);
+    $GLOBALS['acfSettings']['rest_api_enabled'] = true;
+    unset($GLOBALS['acfObjects'][900]['icon']);
+    check('review-2 no acf key when no field is allowed', $acf() === [null, null]);
+    $GLOBALS['acfObjects'] = [];
+    check('review-2 no acf key for an item without fields', $acf() === [null, null]);
 
     echo "\n$pass passed, $fail failed\n";
     exit($fail ? 1 : 0);
