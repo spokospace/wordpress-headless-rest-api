@@ -2,7 +2,7 @@
 Contributors: spokospace
 Tags: headless, rest-api, headless-cms, astro, polylang
 Requires at least: 6.9
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
 Stable tag: 2.0.0
 License: GPLv2 or later
@@ -43,7 +43,7 @@ Pages also get an excerpt field in the editor. Term links in responses can be ma
 = Routes in the spoko/v1 namespace =
 
 * `GET /wp-json/spoko/v1/navbar/{lang}`: the menu picked for that language in the settings, as a tree of items with `child_items` and a `relative_url` each. `{lang}` is a Polylang language slug, such as `en` or `de`; without Polylang, the site language (`de` for `de_DE`). A language the site does not have gets `404`.
-* `GET /wp-json/spoko/v1/menus` and `GET /wp-json/spoko/v1/menus/{slug}`: menus by slug. The list shows guests only the menus mapped as navbars; users who can edit theme options see all.
+* `GET /wp-json/spoko/v1/menus` and `GET /wp-json/spoko/v1/menus/{slug}`: menus by slug. The list shows guests only the menus mapped as navbars; users who can edit theme options see all. If Advanced Custom Fields is active, an item's `acf` object holds only the fields of field groups with "Show in REST API" switched on, in ACF's REST format.
 * `GET /wp-json/spoko/v1/posts/{id}/related`: posts that share a tag with the post, or a category when none shares a tag, with `limit` and `orderby`. With Polylang, only posts in the post's language.
 * `GET /wp-json/spoko/v1/posts/{id}/toc` and `GET /wp-json/spoko/v1/pages/{id}/toc`: a table of contents built from the headings (title, level, anchor and nested children), with the same anchors added to the rendered content.
 * `GET /wp-json/spoko/v1/posts/popular`: the most viewed posts from Google Analytics 4 (optional, off by default), with `limit`, `period` (`7d`, `14d`, `30d`, `90d`) and `lang`.
@@ -132,7 +132,7 @@ Google's [Terms of Service](https://policies.google.com/terms), [Google Analytic
 
 = 2.0.0 =
 * Changed: new name, Spoko Headless REST API (was SPOKO Enhanced WP REST API). The folder and main file are now `spoko-headless-rest-api/spoko-headless-rest-api.php` and the text domain `spoko-headless-rest-api`, so WordPress sees a new plugin: deactivate the old one before activating this one, then delete the old folder. The `spoko/v1` routes, the REST field names, the `spoko_rest_*` settings and the term meta keys did not change, so settings and content carry over.
-* Changed: requires WordPress 6.9 (was 5.0) and PHP 8.1 (was 8.3); tested up to 7.1.
+* Changed: requires WordPress 6.9 (was 5.0) and PHP 8.1 (was 8.3); tested up to 7.2.
 * Added: the GitHub build (the zip attached to each release on GitHub) updates itself from the plugin's GitHub releases, with **View details** taken from WordPress.org. The WordPress.org build gets its updates from WordPress.org and has no updater.
 * Removed: the MCP abilities (`spoko/*` in the `spoko-content` category) and their "MCP Abilities" switch. They moved to Spoko Content Editor for MCP, which edits drafts only and asks a person before publishing. Its counterparts: `find-posts`, `get-blocks`, `create-draft`, `update-draft`, `create-term`, `check-links`. Still to come there: Rank Math SEO fields, media translation, attachments rewire and internal-link suggestions. Sites that use these abilities (polo.blue) stay on 1.2.0 until that work is done. The `spoko_rest_mcp_abilities_enabled` option is deleted on update. Removing the abilities does not change the REST output.
 * Changed: `GET /spoko/v1/navbar/{lang}` works for every Polylang language, not only `pl` and `en`. A language the site does not have gets `404 language_not_found` instead of `404 rest_no_route`. Without Polylang the route serves the site language (the locale's language code, e.g. `de` for `de_DE`) and every language that already has a menu.
@@ -141,7 +141,9 @@ Google's [Terms of Service](https://policies.google.com/terms), [Google Analytic
 * Changed: deactivating the plugin keeps its settings (it used to reset Related Posts to on). Deleting the plugin removes its `spoko_rest_*` settings, the GA4 key included; category images, term order and formatted headlines stay.
 * Changed: saving a post no longer flushes the whole object cache. The plugin's own cache entries (`translations_data`, the popular posts list) are versioned instead: they are rebuilt after a post is saved (status change, trash and restore included), deleted or linked as a translation, after a featured image is set or removed (also without a post save) or an image's alt text or sizes change, and after a term or attachment changes (category counts included). A changed plugin setting, permalink, front page or Polylang setting and the "Clear cache" button make them stale too. The GA4 pageviews themselves stay cached for the configured hours. Changes made straight in the database, past the WordPress API, show after the cache expires (an hour for `translations_data`).
 * Security: `translations_data` on posts and pages lists only published translations. Draft, pending, private and scheduled translations are no longer returned (they were visible to guests), and a password-protected translation's excerpt is empty.
-* Security: `GET /spoko/v1/menus` lists only the navbar menus mapped in the settings unless the user can `edit_theme_options`; `/menus/{slug}` and `/navbar/{lang}` are unchanged.
+* Security: `GET /spoko/v1/menus` and `GET /spoko/v1/menus/{slug}` serve guests only the menus mapped as navbars in the settings (any other menu gets `404`), unless the user can `edit_theme_options`. A menu item that links to a draft, private or scheduled post is left out for visitors who cannot see that post.
+* Security: menu items from `/spoko/v1/menus/{slug}` and `/spoko/v1/navbar/{lang}` carry only the ACF fields that ACF itself shows in the REST API: the field group needs **Show in REST API** switched on (ACF 5.11 or newer), and values come in ACF's REST format (e.g. an image as its ID, unless the `rest_api_format` setting is `standard`). Before, every ACF field of the item was returned.
+* Security: `GET /spoko/v1/posts/{id}/toc`, `GET /spoko/v1/pages/{id}/toc` and `GET /spoko/v1/posts/{id}/related` answer `404` for a post the visitor cannot read (draft, private, scheduled, or password-protected without `edit_post`).
 * Security: `lang` of `GET /spoko/v1/posts/popular` must be a registered Polylang language slug (or empty); anything else is rejected with `400 rest_invalid_param`. Without Polylang, a lowercase slug is accepted and ignored.
 * Security: the popular posts list, cached for every reader, shows an empty excerpt for a password-protected post (as core REST does); before, the first reader's password cookie decided what everyone saw.
 * Security: GA4 Service Account credentials can come from the `SPOKO_REST_GA4_CREDENTIALS` constant in wp-config.php (the JSON itself, or the path to a JSON file outside the web root); the key saved on the settings page is used only when the constant is not defined.
