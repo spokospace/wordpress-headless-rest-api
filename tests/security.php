@@ -77,6 +77,16 @@ namespace {
         return false;
     }
 
+    function wp_unslash($value) { return stripslashes($value); }
+    function wp_slash($value) { return addslashes($value); }
+    function sanitize_key($key) { return preg_replace('/[^a-z0-9_-]/', '', strtolower($key)); }
+    function wp_verify_nonce($nonce, $action) { return $nonce === 'good'; }
+    function wp_kses($html, $allowed) { return $html; }
+    function update_post_meta($id, $key, $value) { $GLOBALS['meta'][$id][$key] = $value; return true; }
+    function wp_new_comment_notify_postauthor($id) { $GLOBALS['mails'][] = "author $id"; }
+    function wp_new_comment_notify_moderator($id) { $GLOBALS['mails'][] = "moderator $id"; }
+
+    class WP_Comment { public function __construct(public string $comment_type, public string $comment_approved) {} }
     class WP_REST_Request
     {
         public function __construct(private array $params = []) {}
@@ -88,7 +98,7 @@ namespace {
     $src = dirname(__DIR__) . '/src';
     foreach (['Services/ErrorLogger', 'Services/CacheVersion', 'Services/TranslationCache', 'Services/GA4Client', 'Features/PostFields',
         'Features/MenusEndpoint', 'Features/GA4PopularPosts', 'Features/HeadlessMode', 'Helpers/PostAccess',
-        'Features/TableOfContents', 'Features/RelatedPosts'] as $file) {
+        'Features/TableOfContents', 'Features/RelatedPosts', 'Features/CommentsSupport', 'Features/FormattedHeadlines'] as $file) {
         require "$src/$file.php";
     }
 
@@ -110,7 +120,7 @@ namespace {
 }
 
 namespace Spoko\EnhancedRestAPI\Tests {
-    use Spoko\EnhancedRestAPI\Features\{GA4PopularPosts, HeadlessMode, MenusEndpoint, PostFields, RelatedPosts, TableOfContents};
+    use Spoko\EnhancedRestAPI\Features\{CommentsSupport, FormattedHeadlines, GA4PopularPosts, HeadlessMode, MenusEndpoint, PostFields, RelatedPosts, TableOfContents};
     use Spoko\EnhancedRestAPI\Helpers\PostAccess;
     use Spoko\EnhancedRestAPI\Services\{ErrorLogger, GA4Client, TranslationCache};
 
@@ -315,6 +325,35 @@ namespace Spoko\EnhancedRestAPI\Tests {
     check('review-2 no acf key when no field is allowed', $acf() === [null, null]);
     $GLOBALS['acfObjects'] = [];
     check('review-2 no acf key for an item without fields', $acf() === [null, null]);
+
+    // Audit before review round 3.
+    $GLOBALS['routes'] = [];
+    $GLOBALS['options'] = ['spoko_rest_toc_enabled' => '0'];
+    $toc->registerRestRoutes();
+    check('audit: the table of contents switch turns its route off', $GLOBALS['routes'] === []);
+    $GLOBALS['options'] = [];
+    $toc->registerRestRoutes();
+    check('audit: and on by default', count($GLOBALS['routes']) === 1);
+    $related->registerRestRoutes();
+    $orderby = $GLOBALS['routes']['spoko/v1/posts/(?P<id>\d+)/related']['args']['orderby'];
+    check('audit: orderby has a type, so core checks its enum', ($orderby['type'] ?? '') === 'string' && isset($orderby['enum']));
+
+    $GLOBALS['mails'] = [];
+    $comments = new CommentsSupport($logger);
+    $comments->sendCommentNotification(1, new \WP_Comment('note', '0'));
+    check('audit: an editor note emails nobody', $GLOBALS['mails'] === []);
+    $comments->sendCommentNotification(2, new \WP_Comment('comment', '0'));
+    $comments->sendCommentNotification(3, new \WP_Comment('comment', '1'));
+    check('audit: comments still email the moderators or the author', $GLOBALS['mails'] === ['moderator 2', 'author 3']);
+
+    $GLOBALS['can'] = ['edit_post'];
+    $GLOBALS['meta'] = [];
+    $_POST = ['post_ID' => '50', 'post_type' => 'post', 'formatted_headline' => '<b>A</b>', 'formatted_headline_nonce' => 'good'];
+    $headlines = new FormattedHeadlines();
+    $headlines->saveHeadline(50);
+    $headlines->saveHeadline(53);
+    check('audit: a headline is saved on the edited post only', $GLOBALS['meta'] === [50 => ['_formatted_headline' => '<b>A</b>']]);
+    $_POST = [];
 
     echo "\n$pass passed, $fail failed\n";
     exit($fail ? 1 : 0);

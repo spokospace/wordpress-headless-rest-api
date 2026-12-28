@@ -9,6 +9,9 @@ use Spoko\EnhancedRestAPI\Services\{ErrorLogger, TranslationCache};
 
 class PostFields
 {
+    /** Whether visitors may see an author, by user ID, for this request. */
+    private array $publicAuthors = [];
+
     public function __construct(
         private ErrorLogger $logger,
         private TranslationCache $cache
@@ -77,7 +80,8 @@ class PostFields
     /**
      * Read from the post, not from the response's `author`: `_fields` leaves that out unless it
      * asks for it (core keeps only `id`). Post types without author support have no `author` in
-     * core's response either: null, as before.
+     * core's response either: null, as before. The author of an attachment is null too when core would
+     * not show that user to the visitor (canSeeAuthor()).
      */
     public function getAuthorData(array $post): ?array
     {
@@ -90,7 +94,7 @@ class PostFields
             $author_id = (int) $postObject->post_author;
             $author = get_userdata($author_id);
 
-            if (!$author) {
+            if (!$author || ($postObject->post_status === 'inherit' && !$this->canSeeAuthor($author_id))) {
                 return null;
             }
 
@@ -107,6 +111,17 @@ class PostFields
             $this->logger->logError('Error getting author data', ['post_id' => $post['id'], 'error' => $e->getMessage()]);
             return null;
         }
+    }
+
+    /**
+     * Core's rule for /wp/v2/users/{id}: visitors see only users with a published post. A published
+     * post proves that by itself, but media does not: its uploader may have published nothing.
+     */
+    private function canSeeAuthor(int $userId): bool
+    {
+        return $this->publicAuthors[$userId] ??= current_user_can('edit_user', $userId)
+            || current_user_can('list_users')
+            || (int) count_user_posts($userId, get_post_types(['show_in_rest' => true])) > 0;
     }
 
     public function getFeaturedImageUrls(array $post): ?array

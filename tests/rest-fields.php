@@ -23,6 +23,8 @@ namespace {
     $GLOBALS['fields'] = [];
     $GLOBALS['queries'] = [];
     $GLOBALS['languages'] = [];
+    $GLOBALS['can'] = [];
+    $GLOBALS['published_by'] = [];
 
     function get_option($name, $default = false) { return $GLOBALS['options'][$name] ?? $default; }
     function register_rest_field($types, $field, $args) {
@@ -35,10 +37,12 @@ namespace {
 
     function get_post($id) { return $GLOBALS['posts'][$id] ?? null; }
     function is_post_publicly_viewable($post) { return $post->post_status === 'publish'; }
-    function current_user_can($cap, ...$args) { return false; }
+    function current_user_can($cap, ...$args) { return in_array($cap, $GLOBALS['can'], true); }
+    function get_post_types($args = []) { return ['post', 'page', 'attachment']; }
+    function count_user_posts($id, $types = 'post') { return (string) ($GLOBALS['published_by'][$id] ?? 0); }
     function post_type_supports($type, $feature) { return $type !== 'no_author'; }
     function get_userdata($id) {
-        return $id === 7 ? (object) ['display_name' => 'Jan', 'user_nicename' => 'jan', 'description' => ''] : false;
+        return in_array($id, [7, 8], true) ? (object) ['display_name' => 'Jan', 'user_nicename' => 'jan', 'description' => ''] : false;
     }
     function get_avatar_url($id) { return 'https://avatar.example/jan'; }
     function get_author_posts_url($id, $nicename = '') { return 'https://blog.example/author/' . $nicename . '/'; }
@@ -152,6 +156,19 @@ namespace Spoko\EnhancedRestAPI\Tests\WithoutPolylang {
     $author = field('post', 'author_data', ['id' => 1, 'author' => 7]);
     check('without _fields: the same author_data', ($author['id'] ?? null) === 7);
     check('a post type without author support still gets null', field('no_author', 'author_data', ['id' => 2]) === null);
+
+    // Audit: media does not show visitors a user core hides (one without a published post).
+    $media = function (int $author, array $can = []) use ($logger, $cache): ?array {
+        $GLOBALS['can'] = $can;
+        post(3, 'image', 'attachment', $author)->post_status = 'inherit';
+        $data = (new PostFields($logger, $cache))->getAuthorData(['id' => 3]);
+        $GLOBALS['can'] = [];
+        return $data;
+    };
+    $GLOBALS['published_by'] = [7 => 2];
+    check('audit: media by an author with published posts shows the author', ($media(7)['id'] ?? null) === 7);
+    check('audit: media by a user who published nothing hides the user from guests', $media(8) === null);
+    check('audit: a user who may list users still sees that author', ($media(8, ['list_users'])['id'] ?? null) === 8);
 
     check('no PHP warning or notice', $warnings === []);
     restore_error_handler();

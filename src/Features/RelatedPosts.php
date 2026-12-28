@@ -43,6 +43,7 @@ class RelatedPosts
                 'orderby' => [
                     'required' => false,
                     'default' => 'date',
+                    'type' => 'string',
                     'enum' => ['date', 'title', 'menu_order', 'rand']
                 ]
             ]

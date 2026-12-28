@@ -259,7 +259,7 @@ class CategoryFeaturedImage
         <div class="form-field term-featured-image-wrap">
             <label for="category-featured-image"><?php esc_html_e('Featured Image', 'spoko-headless-rest-api'); ?></label>
             <div id="category-featured-image-wrapper">
-                <img id="category-featured-image-preview" src="" style="max-width: 200px; display: none;" />
+                <img id="category-featured-image-preview" src="" alt="" style="max-width: 200px; display: none;" />
             </div>
             <input type="hidden" id="category-featured-image" name="category_featured_image" value="" />
             <?php wp_nonce_field(self::NONCE_SAVE, self::NONCE_SAVE_FIELD, false); ?>
@@ -292,6 +292,7 @@ class CategoryFeaturedImage
                 <div id="category-featured-image-wrapper">
                     <img id="category-featured-image-preview"
                          src="<?php echo esc_url($imageUrl); ?>"
+                         alt=""
                          style="max-width: 200px; <?php echo $imageUrl ? '' : 'display: none;'; ?>" />
                 </div>
                 <input type="hidden"
@@ -325,6 +326,8 @@ class CategoryFeaturedImage
             !isset($_POST['category_featured_image'], $_POST[self::NONCE_SAVE_FIELD])
             || !wp_verify_nonce(sanitize_key(wp_unslash($_POST[self::NONCE_SAVE_FIELD])), self::NONCE_SAVE)
             || !current_user_can('edit_term', $termId)
+            // The edit form names its term: not another one saved in the same request.
+            || (isset($_POST['tag_ID']) && absint(wp_unslash($_POST['tag_ID'])) !== $termId)
         ) {
             return;
         }
@@ -444,7 +447,7 @@ class CategoryFeaturedImage
             $imageUrl = wp_get_attachment_image_url((int) $imageId, 'thumbnail');
             if ($imageUrl) {
                 return sprintf(
-                    '<img src="%s" style="max-width: 50px; max-height: 50px;" />',
+                    '<img src="%s" alt="" style="max-width: 50px; max-height: 50px;" />',
                     esc_url($imageUrl)
                 );
             }

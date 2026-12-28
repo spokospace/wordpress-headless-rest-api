@@ -53,8 +53,9 @@ function spoko_rest_uninstall_site(): void
     // The latest GitHub release, cached by updater.php (GitHub build only): Updater::CACHE_KEY.
     delete_transient('spoko_rest_github_release');
 
-    // A persistent object cache keeps the plugin's entries, among them the GA4 access token: flushed
-    // where the backend can flush a group, otherwise left to expire (the token within an hour).
+    // Deletes the GA4 pageviews (transients). A persistent object cache also keeps the plugin's entries,
+    // among them the GA4 access token: flushed where the backend can flush a group, otherwise left to
+    // expire (the token within an hour).
     Spoko\EnhancedRestAPI\Services\CacheVersion::purge();
 }
 

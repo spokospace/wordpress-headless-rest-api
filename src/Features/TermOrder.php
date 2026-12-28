@@ -5,8 +5,6 @@ namespace Spoko\EnhancedRestAPI\Features;
 
 defined('ABSPATH') || exit;
 
-use Spoko\EnhancedRestAPI\Services\ErrorLogger;
-
 class TermOrder
 {
     private const TAXONOMIES = ['category', 'post_tag'];
@@ -25,10 +23,6 @@ class TermOrder
 
     private ?bool $hasColumn = null;
 
-    public function __construct(
-        private ErrorLogger $logger
-    ) {}
-
     public function register(): void
     {
         // Core has no wp_terms.term_order column; term-ordering plugins add it. Without it the
@@ -36,7 +30,6 @@ class TermOrder
         $hasColumn = $this->hasColumn();
 
         foreach (self::TAXONOMIES as $taxonomy) {
-            add_filter("rest_prepare_{$taxonomy}", [$this, 'modifyTermLink'], 10, 3);
             register_rest_field($taxonomy, 'term_order', [
                 'get_callback' => [$this, 'getTermOrder'],
                 'schema' => [
@@ -143,16 +136,5 @@ class TermOrder
         $object = get_term($termId);
 
         return $object instanceof \WP_Term ? (int) ($object->term_order ?? 0) : 0;
-    }
-
-    public function modifyTermLink(\WP_REST_Response $response, \WP_Term $term): \WP_REST_Response
-    {
-        try {
-            $response->data['link'] = wp_make_link_relative(get_term_link($term));
-            return $response;
-        } catch (\Exception $e) {
-            $this->logger->logError('Error modifying term link', ['term_id' => $term->term_id, 'error' => $e->getMessage()]);
-            return $response;
-        }
     }
 }

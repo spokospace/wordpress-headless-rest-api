@@ -311,7 +311,7 @@ class AdminInterface
      */
     private static function routeCode(string $route): string
     {
-        return '<code>' . esc_html(get_site_url() . '/wp-json/spoko/v1/' . $route) . '</code>';
+        return '<code>' . esc_html(rest_url('spoko/v1/' . $route)) . '</code>';
     }
 
     /**
@@ -675,8 +675,8 @@ class AdminInterface
                     <h3><?php esc_html_e('Other endpoints', 'spoko-headless-rest-api'); ?></h3>
                     <div class="setting-body">
                         <ul class="list">
-                            <li><?php self::printHtml(self::routeCode('menus')); ?> – <?php esc_html_e('all menus', 'spoko-headless-rest-api'); ?></li>
-                            <li><?php self::printHtml(self::routeCode('menus/{slug}')); ?> – <?php esc_html_e('one menu, by its slug', 'spoko-headless-rest-api'); ?></li>
+                            <li><?php self::printHtml(self::routeCode('menus')); ?> – <?php esc_html_e('the menus chosen above; every menu for users who can edit the theme', 'spoko-headless-rest-api'); ?></li>
+                            <li><?php self::printHtml(self::routeCode('menus/{slug}')); ?> – <?php esc_html_e('one of those menus, by its slug', 'spoko-headless-rest-api'); ?></li>
                         </ul>
                     </div>
                 </div>
@@ -763,7 +763,9 @@ class AdminInterface
 
                 <?php
                 self::checkRow('spoko_rest_ga4_popular_enabled', false, __('Endpoint', 'spoko-headless-rest-api'),
-                    __('Serve popular posts', 'spoko-headless-rest-api'), self::routeCode('posts/popular'));
+                    __('Serve popular posts', 'spoko-headless-rest-api'),
+                    esc_html__('Anyone can read this list, with the number of page views of each post.', 'spoko-headless-rest-api') . '<br>'
+                    . self::routeCode('posts/popular'));
                 ?>
 
                 <div class="setting">
@@ -870,7 +872,7 @@ class AdminInterface
                     <div class="setting-body">
                         <p class="desc"><?php esc_html_e('The endpoint accepts:', 'spoko-headless-rest-api'); ?></p>
                         <ul class="list desc">
-                            <li><code>?limit=12</code> – <?php esc_html_e('how many posts, 1 to 50 (default 12)', 'spoko-headless-rest-api'); ?></li>
+                            <li><code>?limit=12</code> – <?php esc_html_e('how many posts, 1 to 50 (default 20)', 'spoko-headless-rest-api'); ?></li>
                             <li><code>?period=30d</code> – <?php esc_html_e('time range: 7d, 14d, 30d or 90d', 'spoko-headless-rest-api'); ?></li>
                             <li><code>?lang=en</code> – <?php esc_html_e('one language only (needs Polylang)', 'spoko-headless-rest-api'); ?></li>
                         </ul>

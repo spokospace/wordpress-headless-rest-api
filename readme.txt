@@ -22,7 +22,7 @@ Every feature can be turned off on its settings screen in wp-admin (**Settings �
 
 On `/wp/v2/posts`, `/wp/v2/pages` and every other public post type:
 
-* `author_data`: ID, name, slug, avatar URL, description and the relative link to the author archive.
+* `author_data`: ID, name, slug, avatar URL, description and the relative link to the author archive. On media it is `null` for visitors when the uploader has no published post, as core hides such users.
 * `featured_image_urls`: the featured image in every registered size.
 * `relative_link`: the permalink without the host, for example `/blog/post-title/`. The core `link` field becomes relative too.
 * `read_time`: estimated reading time, for example `5 min read`.
@@ -38,26 +38,26 @@ On `/wp/v2/categories` and `/wp/v2/tags`:
 * `featured_image_urls` (categories): an image picked on the category screen, in every size.
 * `translations_data` (with Polylang): the term's translations.
 
-Pages also get an excerpt field in the editor. Term links in responses can be made relative as well (on by default), so the same content works on development, staging and production hosts.
+Pages also get an excerpt field in the editor. Term links in responses are made relative as well (on by default, with a switch), so the same content works on development, staging and production hosts.
 
 = Routes in the spoko/v1 namespace =
 
 * `GET /wp-json/spoko/v1/navbar/{lang}`: the menu picked for that language in the settings, as a tree of items with `child_items` and a `relative_url` each. `{lang}` is a Polylang language slug, such as `en` or `de`; without Polylang, the site language (`de` for `de_DE`). A language the site does not have gets `404`.
-* `GET /wp-json/spoko/v1/menus` and `GET /wp-json/spoko/v1/menus/{slug}`: menus by slug. The list shows guests only the menus mapped as navbars; users who can edit theme options see all. If Advanced Custom Fields is active, an item's `acf` object holds only the fields of field groups with "Show in REST API" switched on, in ACF's REST format.
+* `GET /wp-json/spoko/v1/menus` and `GET /wp-json/spoko/v1/menus/{slug}`: the menus, and one of them by slug. Guests get only the menus mapped as navbars; users who can edit theme options get all. If Advanced Custom Fields is active, an item's `acf` object holds only the fields of field groups with "Show in REST API" switched on, in ACF's REST format.
 * `GET /wp-json/spoko/v1/posts/{id}/related`: posts that share a tag with the post, or a category when none shares a tag, with `limit` and `orderby`. With Polylang, only posts in the post's language.
 * `GET /wp-json/spoko/v1/posts/{id}/toc` and `GET /wp-json/spoko/v1/pages/{id}/toc`: a table of contents built from the headings (title, level, anchor and nested children), with the same anchors added to the rendered content.
-* `GET /wp-json/spoko/v1/posts/popular`: the most viewed posts from Google Analytics 4 (optional, off by default), with `limit`, `period` (`7d`, `14d`, `30d`, `90d`) and `lang`.
+* `GET /wp-json/spoko/v1/posts/popular`: the most viewed posts from Google Analytics 4, each with its number of page views (optional, off by default; anyone can read the list once it is on), with `limit`, `period` (`7d`, `14d`, `30d`, `90d`) and `lang`.
 
 = Optional integrations =
 
 * **Polylang**: `translations_data` on posts, pages and terms, `available_languages` on posts, categories and tags, language filtering of REST queries, related posts limited to the post's language, and category images copied to the category's translations. Without Polylang these parts stay off; related posts and category images still work.
 * **Google Analytics 4**: the popular posts route, with a service account that has read access to the property. See "External services" below.
 * **Headless Mode**: sends visitors of the WordPress host to your frontend with a 301 redirect that keeps the path. wp-admin, the REST API, WP-CLI and cron keep working, and users who can edit posts still reach the admin.
-* **Comments over REST**: comments from guests through the REST API and an email to moderators for each new one. Both are off by default.
+* **Comments over REST**: comments from guests through the REST API, and an email about each new one: to the post author when it is approved, to the moderators when it waits for approval. Both are off by default.
 
 = Stored data =
 
-Settings are options whose names start with `spoko_rest_`. The category image is stored in the term meta key `featured_image` and a term's order in `term_order`. These two keys keep their names without a prefix for compatibility with sites that already use them. A formatted headline is stored in the meta key `_formatted_headline` of the post or term. Translation data and popular posts are cached in the object cache group `spoko_rest_api`; the settings screen has a button that clears it.
+Settings are options whose names start with `spoko_rest_`. The category image is stored in the term meta key `featured_image` and a term's order in `term_order`. These two keys keep their names without a prefix for compatibility with sites that already use them. A formatted headline is stored in the meta key `_formatted_headline` of the post or term. Translation data and the popular posts list are cached in the object cache group `spoko_rest_api`, and the page views from Google Analytics in transients whose names start with `spoko_rest_ga4_pageviews_`; the settings screen has a button that clears both.
 
 = Example =
 
@@ -99,7 +99,7 @@ No. It adds data to REST responses and does not change the theme's pages. With H
 
 = Does it slow the site down? =
 
-The extra fields are computed only for REST requests. Translation data and popular posts are kept in the object cache, so a persistent cache such as Redis helps. Related posts and the table of contents are computed on each request: on a busy site, cache the REST responses at your CDN or in your static build.
+The extra fields are computed only for REST requests. Translation data and the popular posts list are kept in the object cache, so a persistent cache such as Redis helps. Page views from Google Analytics are stored for the time you set, with or without one. Related posts and the table of contents are computed on each request: on a busy site, cache the REST responses at your CDN or in your static build.
 
 = Can AI agents edit content through this plugin? =
 
@@ -121,10 +121,10 @@ On the plugin's support forum on WordPress.org, or in the [GitHub repository](ht
 
 The plugin connects to an external service only when you turn on **GA4 Popular Posts** on its settings screen and enter a Google Analytics 4 property ID and service account credentials. With the feature off, nothing is sent.
 
-It uses Google Analytics 4, a service by Google LLC, to rank posts by page views for `GET /wp-json/spoko/v1/posts/popular`. A request to that route is answered from the object cache; only when the cache is empty (the first request, or after the cache time you set, 6 hours by default) does the site contact Google:
+It uses Google Analytics 4, a service by Google LLC, to rank posts by page views for `GET /wp-json/spoko/v1/posts/popular`. The page views are stored in the site's database (or its persistent object cache) for the time you set, 6 hours by default; only when they are missing or out of date does a request to that route make the site contact Google:
 
-* `https://oauth2.googleapis.com/token`: the site sends a JSON Web Token signed with the service account's private key (the account's email address, the read-only Analytics scope and a time stamp) and gets an access token back, which it keeps in the object cache for up to 55 minutes. The private key itself is not sent.
-* `https://analyticsdata.googleapis.com/v1beta/properties/{property-id}:runReport`: the site sends the access token, the GA4 property ID and a report request (page paths with their page views for the chosen period, at most 100 rows). No data about the visitor who made the request is sent.
+* `https://oauth2.googleapis.com/token`: the site sends a JSON Web Token signed with the service account's private key (the account's email address, the read-only Analytics scope and a time stamp) and gets an access token back, which it keeps in the object cache for up to 55 minutes and never in the database. The private key itself is not sent.
+* `https://analyticsdata.googleapis.com/v1beta/properties/{property-id}:runReport`: the site sends the access token, the GA4 property ID and a report request (page paths with their page views for the chosen period, at most 300 rows). No data about the visitor who made the request is sent.
 
 Google's [Terms of Service](https://policies.google.com/terms), [Google Analytics Terms of Service](https://marketingplatform.google.com/about/analytics/terms/us/) and [Privacy Policy](https://policies.google.com/privacy).
 
@@ -137,12 +137,16 @@ Google's [Terms of Service](https://policies.google.com/terms), [Google Analytic
 * Removed: the MCP abilities (`spoko/*` in the `spoko-content` category) and their "MCP Abilities" switch. They moved to Spoko Content Editor for MCP, which edits drafts only and asks a person before publishing. Its counterparts: `find-posts`, `get-blocks`, `create-draft`, `update-draft`, `create-term`, `check-links`. Still to come there: Rank Math SEO fields, media translation, attachments rewire and internal-link suggestions. Sites that use these abilities (polo.blue) stay on 1.2.0 until that work is done. The `spoko_rest_mcp_abilities_enabled` option is deleted on update. Removing the abilities does not change the REST output.
 * Changed: `GET /spoko/v1/navbar/{lang}` works for every Polylang language, not only `pl` and `en`. A language the site does not have gets `404 language_not_found` instead of `404 rest_no_route`. Without Polylang the route serves the site language (the locale's language code, e.g. `de` for `de_DE`) and every language that already has a menu.
 * Changed: the navbar menus are stored in one option, `spoko_rest_menus_navbar` (language slug => menu ID), with one row per language on the settings screen. On update, `spoko_rest_menus_navbar_pl` and `_en` are copied into it; they are still read for a language the new option lacks, and deleted when the menu settings are saved. `/navbar/pl`, `/navbar/en` and `/menus` answer as before.
-* Changed: the settings screen moved to **Settings → Headless REST API** (with a **Settings** link on the Plugins screen) and has tabs (Features, Menus, Headless mode, Popular posts, Headlines, Cache) and status tiles, in the look of Spoko Content Editor for MCP. Settings are saved through the WordPress Settings API, one tab at a time; the option names are unchanged. Every admin string, notice and metabox label is translatable. The "Quick Edit" and "Excerpt" labels of the page quick edit now come from the plugin's own translations instead of WordPress core's, so they stay in English until the plugin is translated into the site language.
+* Changed: the settings screen moved to **Settings → Headless REST API** (with a **Settings** link on the Plugins screen) and has tabs (Features, Menus, Headless mode, Popular posts, Headlines, Cache) and status tiles, in the look of Spoko Content Editor for MCP. Settings are saved through the WordPress Settings API, one tab at a time; the option names are unchanged. Every admin string, notice and metabox label is translatable. The "Excerpt" label of the page quick edit now comes from the plugin's own translations instead of WordPress core's, so it stays in English until the plugin is translated into the site language.
 * Changed: deactivating the plugin keeps its settings (it used to reset Related Posts to on). Deleting the plugin removes its `spoko_rest_*` settings, the GA4 key included; category images, term order and formatted headlines stay.
 * Changed: saving a post no longer flushes the whole object cache. The plugin's own cache entries (`translations_data`, the popular posts list) are versioned instead: they are rebuilt after a post is saved (status change, trash and restore included), deleted or linked as a translation, after a featured image is set or removed (also without a post save) or an image's alt text or sizes change, and after a term or attachment changes (category counts included). A changed plugin setting, permalink, front page or Polylang setting and the "Clear cache" button make them stale too. The GA4 pageviews themselves stay cached for the configured hours. Changes made straight in the database, past the WordPress API, show after the cache expires (an hour for `translations_data`).
 * Security: `translations_data` on posts and pages lists only published translations. Draft, pending, private and scheduled translations are no longer returned (they were visible to guests), and a password-protected translation's excerpt is empty.
 * Security: `GET /spoko/v1/menus` and `GET /spoko/v1/menus/{slug}` serve guests only the menus mapped as navbars in the settings (any other menu gets `404`), unless the user can `edit_theme_options`. A menu item that links to a draft, private or scheduled post is left out for visitors who cannot see that post.
 * Security: menu items from `/spoko/v1/menus/{slug}` and `/spoko/v1/navbar/{lang}` carry only the ACF fields that ACF itself shows in the REST API: the field group needs **Show in REST API** switched on (ACF 5.11 or newer), and values come in ACF's REST format (e.g. an image as its ID, unless the `rest_api_format` setting is `standard`). Before, every ACF field of the item was returned.
+* Security: `author_data` of a media item is `null` for visitors when the uploader has no published post. Core hides such users from guests (`/wp/v2/users/{id}` answers `401`); before, their name, slug and description were returned.
+* Security: the popular posts list is cached for everyone only when a guest's request builds it, so an excerpt that another plugin extends for logged-in readers does not reach guests.
+* Security: `orderby` of `GET /spoko/v1/posts/{id}/related` accepts only the documented values; anything else is rejected with `400 rest_invalid_param`.
+* Security: the headline preview in the editor shows only the allowed tags, without running anything else in the text.
 * Security: `GET /spoko/v1/posts/{id}/toc`, `GET /spoko/v1/pages/{id}/toc` and `GET /spoko/v1/posts/{id}/related` answer `404` for a post the visitor cannot read (draft, private, scheduled, or password-protected without `edit_post`).
 * Security: `lang` of `GET /spoko/v1/posts/popular` must be a registered Polylang language slug (or empty); anything else is rejected with `400 rest_invalid_param`. Without Polylang, a lowercase slug is accepted and ignored.
 * Security: the popular posts list, cached for every reader, shows an empty excerpt for a password-protected post (as core REST does); before, the first reader's password cookie decided what everyone saw.
@@ -158,6 +162,10 @@ Google's [Terms of Service](https://policies.google.com/terms), [Google Analytic
 * Fixed: Headless Mode shows its notice instead of redirecting visitors to wp-admin when WordPress rejects the frontend URL. The settings page no longer replaces an unusable frontend URL with an empty one while reporting success: it keeps the previous URL and shows an error.
 * Fixed: the Headless Mode notice page uses the site language in `<html lang>` (it was always `en`), and its text is translatable.
 * Fixed: a failed or empty GA4 report is asked again after 5 minutes, not on every request.
+* Fixed: without a persistent object cache, every request to `/spoko/v1/posts/popular` called Google. The page views are now stored in a transient for the configured hours. `cached_at` is the time they were fetched (it was the current time).
+* Fixed: the "Table of contents" switch turns off the `/toc` routes too, and the "Relative URLs" switch also decides the `link` of categories and tags (it was always relative).
+* Fixed: with comment emails on, an editor note (WordPress 6.9) no longer emails the moderators.
+* Fixed: a headline, or a category image, is saved only on the post or term being edited, not on another one saved in the same request. An excerpt saved with Quick Edit keeps its backslashes, and Quick Edit on pages is offered only to users who can edit the page.
 * Fixed: the settings page styles load only on that page (they widened `.card` on every admin screen), and every script and style is enqueued instead of printed inline.
 * Docs: readme rewritten for the WordPress.org directory, with an "External services" section for Google Analytics 4 and screenshots. The plugin's page is https://spoko.space/wordpress-headless-rest-api/ and support is on GitHub (`spokospace`).
 
