@@ -5,7 +5,7 @@ namespace Spoko\EnhancedRestAPI\Features;
 
 defined('ABSPATH') || exit;
 
-use Spoko\EnhancedRestAPI\Helpers\PostAccess;
+use Spoko\EnhancedRestAPI\Helpers\{PostAccess, PostContext};
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_Term_Query;
@@ -175,9 +175,9 @@ class RelatedPosts
                 'featured_media' => $featured_image_id,
                 'featured_image_urls' => $this->getFeaturedImageUrls($post->ID),
                 'featured_image_alt' => get_post_meta($featured_image_id, '_wp_attachment_image_alt', true),
-                // Core's filter, applied as the posts endpoint does.
+                // Core's filter, applied as the posts endpoint does: with the post as the global post.
                 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
-                'excerpt' => ['rendered' => apply_filters('the_excerpt', get_the_excerpt($post))],
+                'excerpt' => ['rendered' => PostContext::with($post, static fn() => apply_filters('the_excerpt', get_the_excerpt($post)))],
                 'categories_data' => $this->getCategoriesData($post->ID)
             ];
         }, $posts);

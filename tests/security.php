@@ -83,6 +83,7 @@ namespace {
     function wp_verify_nonce($nonce, $action) { return $nonce === 'good'; }
     function wp_kses($html, $allowed) { return $html; }
     function update_post_meta($id, $key, $value) { $GLOBALS['meta'][$id][$key] = $value; return true; }
+    function setup_postdata($post) { $GLOBALS['postdata'][] = $post->ID; return true; }
     function wp_new_comment_notify_postauthor($id) { $GLOBALS['mails'][] = "author $id"; }
     function wp_new_comment_notify_moderator($id) { $GLOBALS['mails'][] = "moderator $id"; }
 
@@ -94,10 +95,11 @@ namespace {
     }
     class WP_REST_Response { public function __construct(public $data = null, public $status = 200) {} }
     class WP_Error {}
+    class WP_Post { public function __construct(public int $ID) {} }
 
     $src = dirname(__DIR__) . '/src';
     foreach (['Services/ErrorLogger', 'Services/CacheVersion', 'Services/TranslationCache', 'Services/GA4Client', 'Features/PostFields',
-        'Features/MenusEndpoint', 'Features/GA4PopularPosts', 'Features/HeadlessMode', 'Helpers/PostAccess',
+        'Features/MenusEndpoint', 'Features/GA4PopularPosts', 'Features/HeadlessMode', 'Helpers/PostAccess', 'Helpers/PostContext',
         'Features/TableOfContents', 'Features/RelatedPosts', 'Features/CommentsSupport', 'Features/FormattedHeadlines'] as $file) {
         require "$src/$file.php";
     }
@@ -121,7 +123,7 @@ namespace {
 
 namespace Spoko\EnhancedRestAPI\Tests {
     use Spoko\EnhancedRestAPI\Features\{CommentsSupport, FormattedHeadlines, GA4PopularPosts, HeadlessMode, MenusEndpoint, PostFields, RelatedPosts, TableOfContents};
-    use Spoko\EnhancedRestAPI\Helpers\PostAccess;
+    use Spoko\EnhancedRestAPI\Helpers\{PostAccess, PostContext};
     use Spoko\EnhancedRestAPI\Services\{ErrorLogger, GA4Client, TranslationCache};
 
     $logger = new ErrorLogger();
@@ -325,6 +327,24 @@ namespace Spoko\EnhancedRestAPI\Tests {
     check('review-2 no acf key when no field is allowed', $acf() === [null, null]);
     $GLOBALS['acfObjects'] = [];
     check('review-2 no acf key for an item without fields', $acf() === [null, null]);
+
+    // Second review: content and excerpts are rendered with the post as the global post, and the earlier one comes back.
+    $before = new \WP_Post(1);
+    $shown = new \WP_Post(2);
+    $GLOBALS['post'] = $before;
+    $GLOBALS['postdata'] = [];
+    $during = PostContext::with($shown, fn() => $GLOBALS['post']->ID);
+    check('review: the post is the global post while it is rendered', $during === 2);
+    check('review: the earlier global post is back afterwards', $GLOBALS['post'] === $before && $GLOBALS['postdata'] === [2, 1]);
+    try {
+        PostContext::with($shown, fn() => throw new \RuntimeException('filter failed'));
+    } catch (\RuntimeException) {
+    }
+    check('review: also when a filter throws', $GLOBALS['post'] === $before);
+    $GLOBALS['post'] = null;
+    $GLOBALS['postdata'] = [];
+    PostContext::with($shown, fn() => null);
+    check('review: no global post before, none after', $GLOBALS['post'] === null && $GLOBALS['postdata'] === [2]);
 
     // Audit before review round 3.
     $GLOBALS['routes'] = [];

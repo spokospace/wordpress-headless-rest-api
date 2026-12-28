@@ -54,6 +54,9 @@ namespace {
     function get_post_datetime($post) { return new DateTimeImmutable('2026-12-01T10:00:00+00:00'); }
     function get_the_title($post) { return $post->post_title; }
     function get_the_excerpt($post) { return ''; }
+    function setup_postdata($post) { return true; }
+    function get_current_user_id() { return $GLOBALS['user'] ?? 0; }
+    function get_current_blog_id() { return 1; }
     function wp_get_post_categories($id, $args = []) { return []; }
     function get_the_category($id) { return $GLOBALS['post_categories'][$id] ?? []; }
     function wp_list_pluck($list, $field) { return array_map(fn($item) => $item->$field, $list); }
@@ -92,7 +95,7 @@ namespace {
 
     $src = dirname(__DIR__) . '/src';
     foreach (['Services/ErrorLogger', 'Services/CacheVersion', 'Services/TranslationCache',
-        'Features/PostFields', 'Features/TaxonomyFields', 'Helpers/PostAccess', 'Features/RelatedPosts'] as $file) {
+        'Features/PostFields', 'Features/TaxonomyFields', 'Helpers/PostAccess', 'Helpers/PostContext', 'Features/RelatedPosts'] as $file) {
         require "$src/$file.php";
     }
 
@@ -169,6 +172,23 @@ namespace Spoko\EnhancedRestAPI\Tests\WithoutPolylang {
     check('audit: media by an author with published posts shows the author', ($media(7)['id'] ?? null) === 7);
     check('audit: media by a user who published nothing hides the user from guests', $media(8) === null);
     check('audit: a user who may list users still sees that author', ($media(8, ['list_users'])['id'] ?? null) === 8);
+
+    // Second review: the same rule for every status but `publish`, and the answer is remembered per visitor.
+    $inStatus = function (string $status, int $author, array $can = [], ?PostFields $fields = null) use ($logger, $cache): ?array {
+        $GLOBALS['can'] = $can;
+        post(4, 'archived-post', 'post', $author)->post_status = $status;
+        $data = ($fields ?? new PostFields($logger, $cache))->getAuthorData(['id' => 4]);
+        $GLOBALS['can'] = [];
+        return $data;
+    };
+    check('review: a post in another public status hides an author who published nothing', $inStatus('archived', 8) === null);
+    check('review: a post in another public status shows an author with published posts', ($inStatus('archived', 7)['id'] ?? null) === 7);
+    check('review: a published post shows its author without counting', ($inStatus('publish', 8)['id'] ?? null) === 8);
+    $same = new PostFields($logger, $cache);
+    $GLOBALS['user'] = 1;
+    $asAdmin = $inStatus('archived', 8, ['list_users'], $same);
+    $GLOBALS['user'] = 0;
+    check('review: what an administrator may see is not remembered for a guest', ($asAdmin['id'] ?? null) === 8 && $inStatus('archived', 8, [], $same) === null);
 
     check('no PHP warning or notice', $warnings === []);
     restore_error_handler();

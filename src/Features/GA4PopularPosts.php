@@ -6,6 +6,7 @@ namespace Spoko\EnhancedRestAPI\Features;
 
 defined('ABSPATH') || exit;
 
+use Spoko\EnhancedRestAPI\Helpers\PostContext;
 use Spoko\EnhancedRestAPI\Services\{CacheVersion, ErrorLogger, GA4Client};
 use WP_REST_Request;
 use WP_REST_Response;
@@ -233,9 +234,9 @@ class GA4PopularPosts
         // core REST (get_the_excerpt() would follow the first reader's password cookie).
         $excerpt = '';
         if ($post->post_password === '') {
-            // Core's filter, applied as the posts endpoint does.
+            // Core's filter, applied as the posts endpoint does: with the post as the global post.
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
-            $excerpt = apply_filters('the_excerpt', get_the_excerpt($post));
+            $excerpt = PostContext::with($post, static fn() => apply_filters('the_excerpt', get_the_excerpt($post)));
         }
 
         $data = [
