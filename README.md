@@ -33,7 +33,7 @@ Plugin enhances WordPress REST API with additional fields, optimizations, relati
  - Relative URL to tag archive
 
 ### URL Management
-All URLs in the API response are converted to relative paths:
+With the "Relative URLs" switch on (the default), URLs in the API response are relative paths:
 - Post permalinks
 - Author page URLs
 - Category archive URLs
@@ -61,7 +61,7 @@ When Polylang is active, adds:
 ### Comments Support (Optional)
 Configurable via admin panel:
 - **Anonymous Comments** - Allow posting comments via REST API without authentication
-- **Comment Notifications** - Automatic email notifications to moderators when new comments are created via REST API
+- **Comment Notifications** - Email about each new comment created via REST API: to the post author when it is approved, to the moderators when it waits for approval (each when that email is on in Settings → Discussion)
 
 ### Headless Mode (Optional)
 Complete headless WordPress functionality:
@@ -214,8 +214,8 @@ fetch('/wp-json/wp/v2/posts/123')
 ### GA4 Popular Posts
 
 ```javascript
-// Get 12 most popular posts from last 30 days (default)
-fetch('/wp-json/wp/v2/posts/popular')
+// Get the 20 most popular posts from the last 30 days (defaults)
+fetch('/wp-json/spoko/v1/posts/popular')
   .then(res => res.json())
   .then(data => {
     // Response example:
@@ -243,7 +243,7 @@ fetch('/wp-json/wp/v2/posts/popular')
   });
 
 // Get popular posts with custom parameters
-fetch('/wp-json/wp/v2/posts/popular?limit=6&period=7d&lang=pl')
+fetch('/wp-json/spoko/v1/posts/popular?limit=6&period=7d&lang=pl')
   .then(res => res.json())
   .then(data => {
     // Returns 6 most popular Polish posts from last 7 days
@@ -251,7 +251,7 @@ fetch('/wp-json/wp/v2/posts/popular?limit=6&period=7d&lang=pl')
   });
 
 // Available parameters:
-// - limit: 1-50 (default: 12)
+// - limit: 1-50 (default: 20)
 // - period: 7d, 14d, 30d, 90d (default: 30d)
 // - lang: language slug, e.g., "en", "pl" (requires Polylang)
 ```

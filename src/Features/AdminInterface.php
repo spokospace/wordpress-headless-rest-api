@@ -614,7 +614,7 @@ class AdminInterface
                     esc_html__('Anyone can then post a comment through the REST API. New comments follow the moderation rules in Settings → Discussion.', 'spoko-headless-rest-api'));
                 self::checkRow('spoko_rest_comment_notifications_enabled', false, __('Email notifications', 'spoko-headless-rest-api'),
                     __('Email about comments posted through the REST API', 'spoko-headless-rest-api'),
-                    esc_html__('The post author hears about an approved comment, the moderators about one that waits for approval.', 'spoko-headless-rest-api'));
+                    esc_html__('The post author hears about an approved comment, the moderators about one that waits for approval, each when that email is on in Settings → Discussion.', 'spoko-headless-rest-api'));
                 ?>
             </section>
         <?php

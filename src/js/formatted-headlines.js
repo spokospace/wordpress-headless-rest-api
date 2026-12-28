@@ -28,7 +28,8 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Shows the headline as it will be saved. DOMParser's document is inert: nothing in it loads or runs.
+    // Shows the headline with only the tags that are kept when it is saved. DOMParser's document is inert:
+    // nothing in it loads or runs.
     function renderPreview(html) {
         if (preview) {
             preview.replaceChildren(...copyAllowed(new DOMParser().parseFromString(html, 'text/html').body));
