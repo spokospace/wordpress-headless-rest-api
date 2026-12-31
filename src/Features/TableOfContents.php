@@ -95,6 +95,13 @@ class TableOfContents
         }
     }
 
+    /**
+     * A heading with its attributes (2) and inner HTML (3). A quoted attribute value may hold `>`
+     * (`title="a > b"`), so the opening tag ends at the first `>` outside one. A quote opens a value
+     * only right after `=`, as in a browser; anywhere else it is an ordinary character.
+     */
+    private const HEADING = '/<h([1-6])((?>[^>=]++|=\s*+(?:"[^"]*+"|\'[^\']*+\')|=)*+)>(.*?)<\/h\1>/i';
+
     public function addHeaderAnchors(string $content): string
     {
         if (empty($content)) {
@@ -106,7 +113,7 @@ class TableOfContents
         $headingHierarchy = []; // Track heading hierarchy for contextual IDs
 
         // Find all headers and process them sequentially
-        preg_match_all('/<h([1-6])([^>]*?)>(.*?)<\/h\1>/i', $content, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        preg_match_all(self::HEADING, $content, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
 
         // Process matches in reverse order to avoid position shifts when replacing
         $matches = array_reverse($matches);
@@ -259,7 +266,7 @@ class TableOfContents
         $stack = [&$structure];
 
         // Every heading with an ID, as addHeaderAnchors() left them.
-        preg_match_all('/<h([1-6])([^>]*?)>(.*?)<\/h\1>/i', $content, $matches, PREG_SET_ORDER);
+        preg_match_all(self::HEADING, $content, $matches, PREG_SET_ORDER);
 
         foreach ($matches as $match) {
             $id = $this->openingTag($match[1], $match[2])?->get_attribute('id');
@@ -268,8 +275,10 @@ class TableOfContents
             }
 
             $level = (int)$match[1];
-            // As it stands in the HTML attribute (escaped), which is what this field has always held.
-            $id = esc_attr($id);
+            // As it stands in an HTML attribute, which is what this field has always held. Every `&`
+            // is encoded, so the text decodes back to exactly this ID: esc_attr() keeps what looks
+            // like an entity, and would turn the ID `a&amp;b` into the text for the ID `a&b`.
+            $id = htmlspecialchars($id, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $title = wp_strip_all_tags($match[3]);
             $title_html = $match[3]; // Preserve HTML formatting
 

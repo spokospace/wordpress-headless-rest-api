@@ -27,6 +27,8 @@ namespace {
     function esc_attr($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8', false); }
     function esc_url($url) { return $url; }
     function wp_kses_uri_attributes() { return ['href', 'src', 'action', 'cite', 'poster']; }
+    // WordPress 6.9 and 7.0 call this while utf8.php loads; it lives in compat.php, which is not loaded here.
+    function _wp_can_use_pcre_u($set = null) { return true; }
 
     foreach (['compat-utf8.php', 'utf8.php', 'class-wp-token-map.php', 'html-api/html5-named-character-references.php',
         'html-api/class-wp-html-attribute-token.php', 'html-api/class-wp-html-span.php', 'html-api/class-wp-html-text-replacement.php',
@@ -135,6 +137,23 @@ namespace Spoko\EnhancedRestAPI\Tests {
     check('an empty ID is replaced by a generated one', array_column(headings($out), 'id') === ['bare', 'empty'], $out);
     $out = $anchors('<h2class="x">Not a heading</h2><h2 >Heading</h2>');
     check('text that only looks like a heading tag is left alone', $out === '<h2class="x">Not a heading</h2><h2  id="heading">Heading</h2>', $out);
+
+    // A `>` inside a quoted attribute value is part of the value, not the end of the tag.
+    $html = '<h2 id="keep" title="a > b">Heading</h2>';
+    check('`>` in a quoted attribute: a heading that keeps its ID is untouched and listed', $anchors($html) === $html && $tocAnchors($html) === ['keep'], $anchors($html));
+    $out = $anchors('<h2 title="a > b">One</h2><h3 data-x=\'c > d\' id="dup">Two</h3><h3 data-x = "e > f" id="dup">Three</h3>');
+    check('`>` in a quoted attribute: IDs are generated and renumbered as usual', $out === '<h2 title="a > b" id="one">One</h2><h3 data-x=\'c > d\' id="dup-2">Two</h3><h3 data-x = "e > f" id="dup">Three</h3>'
+        && $tocAnchors($out) === ['one', 'dup-2', 'dup'], $out);
+    $out = $anchors('<h2 class=a"b>Stray</h2><h2 class=c"d>Quotes</h2>');
+    check('a quote that does not open a value does not hide the end of the tag', $out === '<h2 class=a"b id="stray">Stray</h2><h2 class=c"d id="quotes">Quotes</h2>', $out);
+    $html = '<h2 title="never closed>Open</h2>';
+    check('an attribute value that is never closed: the text is left alone', $anchors($html) === $html && $tocAnchors($html) === [], $anchors($html));
+
+    // The anchor is the ID as attribute text: it must decode back to the ID itself.
+    $html = '<h2 id="a&amp;amp;b">Literal entity</h2><h2 id="c&amp;d">Ampersand</h2><h2 id="e&f">Raw ampersand</h2>';
+    check('an ID that contains entity text keeps it in the anchor', $anchors($html) === $html
+        && $tocAnchors($html) === ['a&amp;amp;b', 'c&amp;d', 'e&amp;f'], json_encode($tocAnchors($html)));
+    check('every anchor decodes to its heading\'s ID', array_map('html_entity_decode', $tocAnchors($html)) === array_column(headings($html), 'id'));
 
     echo "\n$pass passed, $fail failed\n";
     exit($fail === 0 ? 0 : 1);
