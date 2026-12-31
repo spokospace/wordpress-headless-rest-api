@@ -426,7 +426,7 @@ class CategoryFeaturedImage
         $newColumns = [];
         foreach ($columns as $key => $value) {
             if ($key === 'name') {
-                $newColumns['featured_image'] = __('Image', 'spoko-headless-rest-api');
+                $newColumns['featured_image'] = esc_html__('Image', 'spoko-headless-rest-api');
             }
             $newColumns[$key] = $value;
         }

@@ -162,44 +162,40 @@ class TableOfContents
             $title = wp_strip_all_tags($match[3][0]);
             $baseId = $this->slugify($title);
             
-            // Check if header already has an ID attribute
-            if (preg_match('/id\s*=\s*["\']([^"\']*)["\']/', $attrs, $idMatch)) {
-                $currentId = $idMatch[1];
-                
-                // Check if this ID has been used before
-                if (isset($usedIds[$currentId])) {
-                    // Generate a unique version
-                    if (!isset($idCounters[$currentId])) {
-                        $idCounters[$currentId] = 1;
-                    }
-                    $idCounters[$currentId]++;
-                    
-                    $newId = $currentId . '-' . $idCounters[$currentId];
-                    
-                    // Make sure this new ID is also unique
-                    while (isset($usedIds[$newId])) {
-                        $idCounters[$currentId]++;
-                        $newId = $currentId . '-' . $idCounters[$currentId];
-                    }
-                    
-                    $usedIds[$newId] = true;
-                    
-                    // Replace the ID in the header
-                    $newAttrs = str_replace($idMatch[0], 'id="' . $newId . '"', $attrs);
-                    $newHeader = sprintf('<h%s%s>%s</h%s>', $level, $newAttrs, $match[3][0], $level);
-                    
-                    // Replace in content using substr_replace for exact position
-                    $content = substr_replace($content, $newHeader, $offset, strlen($fullMatch));
-                } else {
-                    // First occurrence of this ID, mark it as used
-                    $usedIds[$currentId] = true;
-                }
+            // The opening tag as a browser reads it. Not a heading after all (`<h2class="x">`): left alone.
+            $tag = $this->openingTag($level, $attrs);
+            if ($tag === null) {
                 continue;
             }
-            
+
+            // The heading's own ID: decoded, whatever its quotes, and not a `data-id`.
+            $currentId = $tag->get_attribute('id');
+            if (is_string($currentId) && $currentId !== '') {
+                if (!isset($usedIds[$currentId])) {
+                    // First occurrence of this ID: the heading stays as it is.
+                    $usedIds[$currentId] = true;
+                    continue;
+                }
+
+                // Used before: number it until it is unique.
+                $idCounters[$currentId] ??= 1;
+                do {
+                    $idCounters[$currentId]++;
+                    $newId = $currentId . '-' . $idCounters[$currentId];
+                } while (isset($usedIds[$newId]));
+
+                $usedIds[$newId] = true;
+
+                // The HTML API replaces the value inside the tag and escapes it. Nothing else in the
+                // tag is touched, so text that was part of the old value cannot become an attribute.
+                $tag->set_attribute('id', $newId);
+                $content = substr_replace($content, $tag->get_updated_html() . $match[3][0] . "</h{$level}>", $offset, strlen($fullMatch));
+                continue;
+            }
+
             // Header doesn't have ID - generate one with hierarchical context if needed
             $finalId = $baseId;
-            
+
             // If this title appears multiple times, use hierarchical naming
             if ($titleCounts[$baseId] > 1) {
                 $parentContext = $hierarchicalContext[$headingIndex];
@@ -208,7 +204,7 @@ class TableOfContents
                     $finalId = $parentContext . '-' . $baseId;
                 }
             }
-            
+
             // Ensure uniqueness (fallback to numbered system if hierarchical ID is still duplicate)
             $counter = 1;
             $originalId = $finalId;
@@ -216,19 +212,11 @@ class TableOfContents
                 $counter++;
                 $finalId = $originalId . '-' . $counter;
             }
-            
+
             $usedIds[$finalId] = true;
-            
-            // Handle malformed HTML - if attrs doesn't start with space, add one
-            $spaceBefore = (empty($attrs) || substr($attrs, 0, 1) === ' ') ? '' : ' ';
-            
-            // Add ID attribute to existing attributes
-            $newAttrs = $attrs . $spaceBefore . ' id="' . $finalId . '"';
-            
-            // Create new header with ID attribute
-            $newHeader = sprintf('<h%s%s>%s</h%s>', $level, $newAttrs, $match[3][0], $level);
-            
+
             // Replace in content using substr_replace for exact position
+            $newHeader = $this->withGeneratedId($tag, $level, $attrs, $finalId) . $match[3][0] . "</h{$level}>";
             $content = substr_replace($content, $newHeader, $offset, strlen($fullMatch));
         }
 
@@ -270,13 +258,18 @@ class TableOfContents
         $structure = [];
         $stack = [&$structure];
 
-        // Find all headers (h1-h6) - handles both properly formatted and malformed HTML
-        // This regex handles cases like <h2class="..." id="..."> and <h2 class="..." id="...">
-        preg_match_all('/<h([1-6])(?:[^>]*?)id\s*=\s*["\']([^"\']+)["\'][^>]*?>(.*?)<\/h\1>/i', $content, $matches, PREG_SET_ORDER);
+        // Every heading with an ID, as addHeaderAnchors() left them.
+        preg_match_all('/<h([1-6])([^>]*?)>(.*?)<\/h\1>/i', $content, $matches, PREG_SET_ORDER);
 
         foreach ($matches as $match) {
+            $id = $this->openingTag($match[1], $match[2])?->get_attribute('id');
+            if (!is_string($id) || $id === '') {
+                continue;
+            }
+
             $level = (int)$match[1];
-            $id = $match[2]; // ID will be present due to regex requirement
+            // As it stands in the HTML attribute (escaped), which is what this field has always held.
+            $id = esc_attr($id);
             $title = wp_strip_all_tags($match[3]);
             $title_html = $match[3]; // Preserve HTML formatting
 
@@ -301,6 +294,36 @@ class TableOfContents
         }
 
         return $structure;
+    }
+
+    /**
+     * A heading's opening tag in WordPress's HTML API, which reads attributes as a browser does (any
+     * quotes, entities decoded, `data-id` is not `id`) and escapes what it writes. Null when the text
+     * is not an `<h1>`–`<h6>` tag after all, e.g. `<h2class="x">`.
+     */
+    private function openingTag(string $level, string $attrs): ?\WP_HTML_Tag_Processor
+    {
+        $tag = new \WP_HTML_Tag_Processor("<h{$level}{$attrs}>");
+
+        return $tag->next_tag() && $tag->get_tag() === "H{$level}" ? $tag : null;
+    }
+
+    /**
+     * The opening tag with a generated ID. The ID goes after the other attributes, where the plugin
+     * has always put it, so existing markup stays the same byte for byte. Where the heading already
+     * has an empty `id` (a second one would be ignored, and added again on every run), or the text
+     * added would not become its ID (`<h2 class=>` would take it as the class), the HTML API sets it.
+     */
+    private function withGeneratedId(\WP_HTML_Tag_Processor $tag, string $level, string $attrs, string $id): string
+    {
+        $appended = $attrs . ' id="' . esc_attr($id) . '"';
+        if ($tag->get_attribute('id') === null && $this->openingTag($level, $appended)?->get_attribute('id') === $id) {
+            return "<h{$level}{$appended}>";
+        }
+
+        $tag->set_attribute('id', $id);
+
+        return $tag->get_updated_html();
     }
 
     private function slugify(string $text): string
