@@ -29,15 +29,18 @@ class RelatedPosts
         register_rest_route(self::REST_NAMESPACE, self::REST_ROUTE, [
             'methods' => 'GET',
             'callback' => [$this, 'getRelatedPosts'],
+            // Public and read-only. What a visitor gets is decided in the callback: only a post they may read, and only published related posts.
             'permission_callback' => '__return_true',
             'args' => [
                 'id' => [
                     'required' => true,
+                    'type' => 'integer',
                     'validate_callback' => fn($param) => filter_var($param, FILTER_VALIDATE_INT) !== false
                 ],
                 'limit' => [
                     'required' => false,
                     'default' => self::POSTS_LIMIT,
+                    'type' => 'integer',
                     'validate_callback' => fn($param) => filter_var($param, FILTER_VALIDATE_INT, ["options" => ["min_range" => 1, "max_range" => 20]]) !== false
                 ],
                 'orderby' => [

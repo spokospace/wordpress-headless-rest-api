@@ -46,6 +46,7 @@ class GA4PopularPosts
         register_rest_route(self::REST_NAMESPACE, self::REST_ROUTE, [
             'methods' => 'GET',
             'callback' => [$this, 'getPopularPosts'],
+            // Public and read-only: published posts only, as the posts route lists them.
             'permission_callback' => '__return_true',
             'args' => [
                 'limit' => [

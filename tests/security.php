@@ -380,7 +380,26 @@ namespace Spoko\EnhancedRestAPI\Tests {
     $headlines->saveHeadline(50);
     $headlines->saveHeadline(53);
     check('audit: a headline is saved on the edited post only', $GLOBALS['meta'] === [50 => ['_formatted_headline' => '<b>A</b>']]);
+    $_POST = ['post_ID' => '50', 'post_type' => 'post', 'formatted_headline' => ['<b>B</b>'], 'formatted_headline_nonce' => 'good'];
+    $headlines->saveHeadline(50);
+    $_POST = ['tag_ID' => '9', 'formatted_headline' => ['<b>B</b>'], 'spoko_term_headline_nonce' => 'good'];
+    $GLOBALS['can'] = ['edit_post', 'edit_term'];
+    $headlines->saveTermHeadline(9);
+    check('pre-upload: a headline sent as a list is not saved (and is no fatal error)', $GLOBALS['meta'] === [50 => ['_formatted_headline' => '<b>A</b>']]);
     $_POST = [];
+
+    // read_time is the length of the content: none for a post behind a password, as core's `content`.
+    $words = str_repeat('word ', 900);
+    post(60, 'publish', 'locked', 'secret')->post_content = $words;
+    post(61, 'publish', 'open')->post_content = $words;
+    post(62, 'private', 'hidden')->post_content = $words;
+    $GLOBALS['can'] = [];
+    check('pre-upload: read_time of a published post', $fields->getReadTime(['id' => 61]) === '5 min read');
+    check('pre-upload: no read_time for a guest when the post has a password', $fields->getReadTime(['id' => 60]) === '0 min read');
+    check('pre-upload: no read_time for a guest when the post is private', $fields->getReadTime(['id' => 62]) === '0 min read');
+    $GLOBALS['can'] = ['edit_post', 'read_post'];
+    check('pre-upload: its editor gets the read_time', $fields->getReadTime(['id' => 60]) === '5 min read' && $fields->getReadTime(['id' => 62]) === '5 min read');
+    $GLOBALS['can'] = [];
 
     echo "\n$pass passed, $fail failed\n";
     exit($fail ? 1 : 0);

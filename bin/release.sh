@@ -37,9 +37,31 @@ rm -f "dist/$slug.zip" "dist/wporg/$slug.zip"
 # GitHub build: updates itself from GitHub releases (updater.php).
 git archive --format=zip --prefix="$slug/" -o "dist/$slug.zip" HEAD "${files[@]}" updater.php README.md
 # WordPress.org build: no updater (the directory forbids self-updates), readme.txt as the page.
-git archive --format=zip --prefix="$slug/" -o "dist/wporg/$slug.zip" HEAD "${files[@]}"
+# Its main file goes in without the block that loads updater.php.
+main="dist/wporg/$slug.php"
+git show "HEAD:$slug.php" | awk '
+	/^\/\/ GitHub build only: begin/ { skip = 1 }
+	!skip { print }
+	/^\/\/ GitHub build only: end/ { skip = 0 }
+' > "$main"
+if grep -qi 'updater' "$main" || ! grep -q "^add_action('init'" "$main"; then
+	echo "Could not take the updater block out of $slug.php for the WordPress.org build." >&2
+	rm -f "$main"
+	exit 1
+fi
+wporg=()
+for file in "${files[@]}"; do
+	[ "$file" = "$slug.php" ] || wporg+=("$file")
+done
+git archive --format=zip --prefix="$slug/" --add-file="$main" -o "dist/wporg/$slug.zip" HEAD "${wporg[@]}"
+rm -f "$main"
 # The listing first: a missing unzip then stops the script (set -e) instead of passing the check.
 listing=$(unzip -Z1 "dist/wporg/$slug.zip")
+if [ "$(grep -c "^$slug/$slug\.php\$" <<<"$listing")" != 1 ]; then
+	echo "The WordPress.org build must hold exactly one $slug.php." >&2
+	rm -f "dist/wporg/$slug.zip"
+	exit 1
+fi
 if grep -q '/updater\.php$' <<<"$listing"; then
 	echo "The WordPress.org build contains updater.php; WordPress.org rejects self-updating plugins." >&2
 	rm -f "dist/wporg/$slug.zip"

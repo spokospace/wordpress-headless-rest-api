@@ -369,3 +369,10 @@ php tests/security.php
 php tests/settings.php
 php tests/updater.php
 ```
+
+`tests/toc.php` checks the heading IDs with WordPress's real HTML API, so it needs a WordPress folder
+(any copy that holds `wp-includes`); without `WP_CORE_DIR` it is skipped:
+
+```bash
+WP_CORE_DIR=/path/to/wordpress php tests/toc.php
+```

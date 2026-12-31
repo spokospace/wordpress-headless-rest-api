@@ -19,6 +19,8 @@ class CategoryFeaturedImage
     private const NONCE_SAVE = 'spoko_category_featured_image';
     private const NONCE_SAVE_FIELD = 'spoko_category_featured_image_nonce';
     private const NONCE_FORCE_CHECK = 'spoko_force_sync_check';
+    // The admin-post.php action behind the "Sync Now" link, and its nonce.
+    private const ACTION_SYNC = 'spoko_rest_sync_category_images';
 
     /**
      * Flag to prevent infinite loop during translation sync
@@ -46,7 +48,7 @@ class CategoryFeaturedImage
 
         // Admin notice and migration action
         add_action('admin_notices', [$this, 'showMigrationNotice']);
-        add_action('admin_post_sync_category_images', [$this, 'runMigration']);
+        add_action('admin_post_' . self::ACTION_SYNC, [$this, 'runMigration']);
     }
 
     /**
@@ -89,8 +91,8 @@ class CategoryFeaturedImage
         }
 
         $url = wp_nonce_url(
-            admin_url('admin-post.php?action=sync_category_images'),
-            'sync_category_images'
+            admin_url('admin-post.php?action=' . self::ACTION_SYNC),
+            self::ACTION_SYNC
         );
 
         printf(
@@ -179,7 +181,7 @@ class CategoryFeaturedImage
             wp_die(esc_html__('Unauthorized', 'spoko-headless-rest-api'));
         }
 
-        check_admin_referer('sync_category_images');
+        check_admin_referer(self::ACTION_SYNC);
 
         $synced = self::syncAllCategoryImages();
 
@@ -426,7 +428,7 @@ class CategoryFeaturedImage
         $newColumns = [];
         foreach ($columns as $key => $value) {
             if ($key === 'name') {
-                $newColumns['featured_image'] = __('Image', 'spoko-headless-rest-api');
+                $newColumns['featured_image'] = esc_html__('Image', 'spoko-headless-rest-api');
             }
             $newColumns[$key] = $value;
         }

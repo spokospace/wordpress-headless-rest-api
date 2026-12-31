@@ -56,7 +56,7 @@ class PageExcerpt
 
     public function addExcerptColumn($columns): array
     {
-        $columns['excerpt'] = __('Excerpt', 'spoko-headless-rest-api');
+        $columns['excerpt'] = esc_html__('Excerpt', 'spoko-headless-rest-api');
         return $columns;
     }
 
