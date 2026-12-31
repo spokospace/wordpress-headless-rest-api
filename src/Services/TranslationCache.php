@@ -51,11 +51,6 @@ class TranslationCache
     public function clear(): void
     {
         CacheVersion::purge();
-
-        $this->logger->logError('Cache cleared', [
-            'group' => CacheVersion::GROUP,
-            'time' => current_time('mysql')
-        ]);
     }
 
     public function getStats(): array

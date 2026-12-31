@@ -5,6 +5,7 @@ namespace Spoko\EnhancedRestAPI\Features;
 
 defined('ABSPATH') || exit;
 
+use Spoko\EnhancedRestAPI\Helpers\PostAccess;
 use Spoko\EnhancedRestAPI\Services\{ErrorLogger, TranslationCache};
 
 class PostFields
@@ -269,7 +270,9 @@ class PostFields
     {
         try {
             $postObject = get_post($post['id']);
-            if (!$postObject) {
+            // The length of a text is part of it: none for a post whose content the visitor may not
+            // read (core sends an empty `content` for a post behind a password).
+            if (!$postObject || !PostAccess::canRead($postObject)) {
                 return '0 min read';
             }
 

@@ -52,6 +52,8 @@ class MenusEndpoint
         register_rest_route(self::REST_NAMESPACE, '/navbar/(?P<lang>[a-zA-Z0-9_-]+)', [
             'methods' => 'GET',
             'callback' => [$this, 'getNavbarMenu'],
+            // Public and read-only: the site's navigation. Guests get only the menus mapped as
+            // navigation (guestMenus()), without items that link to posts they may not read.
             'permission_callback' => '__return_true',
             'args' => [
                 'lang' => [
@@ -66,6 +68,7 @@ class MenusEndpoint
         register_rest_route(self::REST_NAMESPACE, '/menus', [
             'methods' => 'GET',
             'callback' => [$this, 'getAllMenus'],
+            // Public and read-only, as the navbar route above.
             'permission_callback' => '__return_true'
         ]);
 
@@ -73,6 +76,7 @@ class MenusEndpoint
         register_rest_route(self::REST_NAMESPACE, '/menus/(?P<slug>[a-zA-Z0-9_-]+)', [
             'methods' => 'GET',
             'callback' => [$this, 'getMenu'],
+            // Public and read-only, as the navbar route above.
             'permission_callback' => '__return_true',
             'args' => [
                 'slug' => [

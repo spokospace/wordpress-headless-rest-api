@@ -264,6 +264,12 @@ class GA4Client
             return [];
         }
 
+        // A 200 that is not a JSON object (a proxy's page): no report, as for a failed request.
+        if (!is_array($body)) {
+            $this->logger->logError('GA4: The report is not JSON', ['status' => $statusCode]);
+            return [];
+        }
+
         return $this->parseReportResponse($body);
     }
 

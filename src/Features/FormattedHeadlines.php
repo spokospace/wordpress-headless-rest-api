@@ -33,6 +33,7 @@ class FormattedHeadlines
     ];
 
     private const META_KEY = '_formatted_headline';
+    private const POST_NONCE = 'spoko_save_formatted_headline';
     private const TERM_NONCE = 'spoko_save_term_headline';
     private const TERM_NONCE_FIELD = 'spoko_term_headline_nonce';
     private const DEFAULT_OPTION_VALUE = '1';
@@ -157,7 +158,7 @@ class FormattedHeadlines
 
     public function renderHeadlineMetabox(WP_Post $post): void
     {
-        wp_nonce_field('save_formatted_headline', 'formatted_headline_nonce');
+        wp_nonce_field(self::POST_NONCE, 'formatted_headline_nonce');
         $value = get_post_meta($post->ID, self::META_KEY, true);
         ?>
         <div class="spoko-headline-metabox">
@@ -192,7 +193,7 @@ class FormattedHeadlines
             return false;
         }
 
-        if (!wp_verify_nonce(sanitize_key(wp_unslash($_POST['formatted_headline_nonce'])), 'save_formatted_headline')) {
+        if (!wp_verify_nonce(sanitize_key(wp_unslash($_POST['formatted_headline_nonce'])), self::POST_NONCE)) {
             return false;
         }
 
@@ -220,7 +221,8 @@ class FormattedHeadlines
     public function saveHeadline(int $postId): void
     {
         // validateSaveRequest() verifies the metabox nonce.
-        if (!$this->validateSaveRequest($postId) || !isset($_POST['formatted_headline'])) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        if (!$this->validateSaveRequest($postId) || !isset($_POST['formatted_headline']) || !is_string($_POST['formatted_headline'])) {
             return;
         }
 
@@ -278,6 +280,7 @@ class FormattedHeadlines
     {
         if (
             !isset($_POST['formatted_headline'], $_POST[self::TERM_NONCE_FIELD])
+            || !is_string($_POST['formatted_headline'])
             || !wp_verify_nonce(sanitize_key(wp_unslash($_POST[self::TERM_NONCE_FIELD])), self::TERM_NONCE)
             || !current_user_can('edit_term', $termId)
             // The edit form names its term: not another one saved in the same request.

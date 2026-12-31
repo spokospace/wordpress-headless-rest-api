@@ -50,7 +50,7 @@ function spoko_rest_uninstall_site(): void
         delete_option($option);
     }
 
-    // The latest GitHub release, cached by updater.php (GitHub build only): Updater::CACHE_KEY.
+    // Left by the build from GitHub, if the site ever ran it: the latest release it had found.
     delete_transient('spoko_rest_github_release');
 
     // Deletes the GA4 pageviews (transients). A persistent object cache also keeps the plugin's entries,

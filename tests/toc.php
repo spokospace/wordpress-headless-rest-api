@@ -155,6 +155,32 @@ namespace Spoko\EnhancedRestAPI\Tests {
         && $tocAnchors($html) === ['a&amp;amp;b', 'c&amp;d', 'e&amp;f'], json_encode($tocAnchors($html)));
     check('every anchor decodes to its heading\'s ID', array_map('html_entity_decode', $tocAnchors($html)) === array_column(headings($html), 'id'));
 
+    // Text that looks like a heading but is not a tag of the document: nothing is written into it.
+    foreach ([
+        'an attribute value' => '<div data-title="<h2>Hello</h2>">x</div>',
+        'an attribute value with markup that must stay text' => '<div data-html="<h2><img src=x onerror=alert(1)></h2>">x</div>',
+        'JSON in a single-quoted attribute' => '<div data-cfg=\'{"html":"<h2>Hello</h2>"}\'>x</div>',
+        'a JSON script' => '<script type="application/json">{"t":"<h2>Hello</h2>"}</script>',
+        'a comment' => '<p>a</p><!-- <h2>Old</h2> --><p>b</p>',
+        'a textarea' => '<textarea><h2>Typed</h2></textarea>',
+        'a style element' => '<style>/* <h2>x</h2> */ p { color: red }</style>',
+    ] as $where => $html) {
+        check("a heading inside $where is left alone and not listed", $anchors($html) === $html && $tocAnchors($html) === [], $anchors($html));
+    }
+    $out = $anchors('<div data-html="<h2><img src=x onerror=alert(1)></h2>">x</div>');
+    $live = [];
+    $p = new \WP_HTML_Tag_Processor($out);
+    while ($p->next_tag()) {
+        $live[] = $p->get_tag();
+    }
+    check('markup inside an attribute value does not become elements', $live === ['DIV'], json_encode($live));
+    $out = $anchors('<div data-x="<h2>a"></div><h2>Real</h2><p title="<h3>Real</h3>">x</p><h3>Real</h3>');
+    check('real headings next to such text get their usual IDs', $out === '<div data-x="<h2>a"></div><h2 id="real">Real</h2><p title="<h3>Real</h3>">x</p><h3 id="real-real">Real</h3>'
+        && $tocAnchors($out) === ['real', 'real-real'], $out);
+    $out = $anchors('<script>var a = "<h2>In script</h2>";</script><h2>After script</h2><textarea><h2>T</h2></textarea><h2>After textarea</h2>');
+    check('headings after a closed script or textarea are headings', array_column(headings($out), 'id') === ['after-script', 'after-textarea'], $out);
+    check('not text: returned as it came', $toc->addHeaderAnchors(null) === null && $toc->addHeaderAnchors('') === '');
+
     echo "\n$pass passed, $fail failed\n";
     exit($fail === 0 ? 0 : 1);
 }

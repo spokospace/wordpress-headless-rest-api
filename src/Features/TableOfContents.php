@@ -47,6 +47,8 @@ class TableOfContents
             [
                 'methods' => 'GET',
                 'callback' => [$this, 'getTableOfContents'],
+                // Public and read-only. What a visitor gets is decided in the callback: only the
+                // headings of a post they may read (PostAccess).
                 'permission_callback' => '__return_true',
                 'args' => [
                     'type' => [
@@ -56,6 +58,7 @@ class TableOfContents
                     ],
                     'id' => [
                         'required' => true,
+                        'type' => 'integer',
                         'validate_callback' => fn($param) => is_numeric($param) && $param > 0
                     ]
                 ]
@@ -102,9 +105,12 @@ class TableOfContents
      */
     private const HEADING = '/<h([1-6])((?>[^>=]++|=\s*+(?:"[^"]*+"|\'[^\']*+\')|=)*+)>(.*?)<\/h\1>/i';
 
-    public function addHeaderAnchors(string $content): string
+    /**
+     * A `the_content` filter: whatever is passed that is not text goes back as it came.
+     */
+    public function addHeaderAnchors(mixed $content): mixed
     {
-        if (empty($content)) {
+        if (!is_string($content) || $content === '') {
             return $content;
         }
 
@@ -113,7 +119,7 @@ class TableOfContents
         $headingHierarchy = []; // Track heading hierarchy for contextual IDs
 
         // Find all headers and process them sequentially
-        preg_match_all(self::HEADING, $content, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        $matches = $this->headings($content);
 
         // Process matches in reverse order to avoid position shifts when replacing
         $matches = array_reverse($matches);
@@ -169,11 +175,8 @@ class TableOfContents
             $title = wp_strip_all_tags($match[3][0]);
             $baseId = $this->slugify($title);
             
-            // The opening tag as a browser reads it. Not a heading after all (`<h2class="x">`): left alone.
-            $tag = $this->openingTag($level, $attrs);
-            if ($tag === null) {
-                continue;
-            }
+            // The opening tag as a browser reads it.
+            $tag = $match['tag'];
 
             // The heading's own ID: decoded, whatever its quotes, and not a `data-id`.
             $currentId = $tag->get_attribute('id');
@@ -266,21 +269,19 @@ class TableOfContents
         $stack = [&$structure];
 
         // Every heading with an ID, as addHeaderAnchors() left them.
-        preg_match_all(self::HEADING, $content, $matches, PREG_SET_ORDER);
-
-        foreach ($matches as $match) {
-            $id = $this->openingTag($match[1], $match[2])?->get_attribute('id');
+        foreach ($this->headings($content) as $match) {
+            $id = $match['tag']->get_attribute('id');
             if (!is_string($id) || $id === '') {
                 continue;
             }
 
-            $level = (int)$match[1];
+            $level = (int)$match[1][0];
             // As it stands in an HTML attribute, which is what this field has always held. Every `&`
             // is encoded, so the text decodes back to exactly this ID: esc_attr() keeps what looks
             // like an entity, and would turn the ID `a&amp;b` into the text for the ID `a&b`.
             $id = htmlspecialchars($id, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            $title = wp_strip_all_tags($match[3]);
-            $title_html = $match[3]; // Preserve HTML formatting
+            $title = wp_strip_all_tags($match[3][0]);
+            $title_html = $match[3][0]; // Preserve HTML formatting
 
             $item = [
                 'title' => $title,
@@ -303,6 +304,49 @@ class TableOfContents
         }
 
         return $structure;
+    }
+
+    /**
+     * The headings of $content: the HEADING matches that are heading tags of the document. The
+     * pattern alone also matches text that only looks like a heading, inside an attribute value
+     * (`data-html="<h2>…</h2>"`), a script, a textarea or a comment; an ID written there would end the
+     * attribute early and turn what follows into markup. So WordPress's HTML API reads the text before
+     * each match: a tag can start there only when that text is complete HTML.
+     *
+     * @return list<array> Each as preg_match() with PREG_OFFSET_CAPTURE gives it ([text, offset] of
+     *                     the heading, its level, attributes and inner HTML), plus 'tag': the opening
+     *                     tag in the HTML API.
+     */
+    private function headings(string $content): array
+    {
+        $headings = [];
+        $position = 0; // Where the next match is looked for.
+        $complete = 0; // The content up to here is complete HTML.
+
+        while (preg_match(self::HEADING, $content, $match, PREG_OFFSET_CAPTURE, $position)) {
+            [$text, $offset] = $match[0];
+
+            $before = new \WP_HTML_Tag_Processor(substr($content, $complete, $offset - $complete));
+            while ($before->next_token()) {
+                continue;
+            }
+            if ($before->paused_at_incomplete_token()) {
+                // Inside something else. A heading of the document may start within this text.
+                $position = $offset + 1;
+                continue;
+            }
+
+            $complete = $offset;
+            $position = $offset + strlen($text);
+
+            // Not a heading after all (`<h2class="x">`): left alone.
+            $tag = $this->openingTag($match[1][0], $match[2][0]);
+            if ($tag !== null) {
+                $headings[] = $match + ['tag' => $tag];
+            }
+        }
+
+        return $headings;
     }
 
     /**

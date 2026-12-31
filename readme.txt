@@ -38,7 +38,7 @@ On `/wp/v2/categories` and `/wp/v2/tags`:
 * `featured_image_urls` (categories): an image picked on the category screen, in every size.
 * `translations_data` (with Polylang): the term's translations.
 
-Pages also get an excerpt field in the editor. Term links in responses are made relative as well (on by default, with a switch), so the same content works on development, staging and production hosts.
+Pages also get an excerpt field in the editor. Term links in responses are made relative as well, and during REST requests so are the links to the REST API itself (`rest_url()`: `_links` and the `Link` and `Location` headers). Both are on by default, with a switch, so the same content works on development, staging and production hosts.
 
 = Routes in the spoko/v1 namespace =
 
@@ -57,7 +57,7 @@ Pages also get an excerpt field in the editor. Term links in responses are made 
 
 = Stored data =
 
-Settings are options whose names start with `spoko_rest_`. The category image is stored in the term meta key `featured_image` and a term's order in `term_order`. These two keys keep their names without a prefix for compatibility with sites that already use them. A formatted headline is stored in the meta key `_formatted_headline` of the post or term. Translation data and the popular posts list are cached in the object cache group `spoko_rest_api`, and the page views from Google Analytics in transients whose names start with `spoko_rest_ga4_pageviews_`; the settings screen has a button that clears both.
+Settings are options whose names start with `spoko_rest_`; one more option, `spoko_category_images_synced`, notes that category images were copied to their translations. The category image is stored in the term meta key `featured_image` and a term's order in `term_order`. These two keys keep their names without a prefix for compatibility with sites that already use them. A formatted headline is stored in the meta key `_formatted_headline` of the post or term. Translation data and the popular posts list are cached in the object cache group `spoko_rest_api`, and the page views from Google Analytics in transients whose names start with `spoko_rest_ga4_pageviews_`; the settings screen has a button that clears both.
 
 = Example =
 
@@ -150,6 +150,9 @@ Google's [Terms of Service](https://policies.google.com/terms), [Google Analytic
 * Security: `GET /spoko/v1/posts/{id}/toc`, `GET /spoko/v1/pages/{id}/toc` and `GET /spoko/v1/posts/{id}/related` answer `404` for a post the visitor cannot read (draft, private, scheduled, or password-protected without `edit_post`).
 * Security: the table of contents and the excerpts of related and popular posts are rendered with that post as the global post, as core's posts endpoint does. A plugin that restricts content by the current post (a membership or paywall plugin) now restricts them too; before, a member-only post's headings and the start of its text could be returned to guests.
 * Security: the heading IDs the plugin adds to post content are read and written with WordPress's HTML API, which escapes them. When two headings shared an ID written in single quotes with a double quote inside, the renumbered heading kept the rest of that value as attributes of the tag; now only the ID changes. A heading that has a `data-id` but no `id` gets an ID.
+* Security: heading IDs are added only to heading tags of the document. Text that only looks like a heading, inside an attribute value, a script, a textarea or a comment, is left as it is, and so is not listed in the table of contents. A `>` inside a quoted attribute no longer hides a heading from it.
+* Security: `read_time` is `0 min read` for a post the visitor may not read, such as a post behind a password, whose content core keeps back.
+* Fixed: a headline field sent as a list is ignored (it ended in an error), and an answer from Google Analytics that is not JSON counts as an empty report.
 * Security: `lang` of `GET /spoko/v1/posts/popular` must be a registered Polylang language slug (or empty); anything else is rejected with `400 rest_invalid_param`. Without Polylang, a lowercase slug is accepted and ignored.
 * Security: the popular posts list, cached for every reader, shows an empty excerpt for a password-protected post (as core REST does); before, the first reader's password cookie decided what everyone saw.
 * Security: GA4 Service Account credentials can come from the `SPOKO_REST_GA4_CREDENTIALS` constant in wp-config.php (the JSON itself, or the path to a JSON file outside the web root); the key saved on the settings page is used only when the constant is not defined.

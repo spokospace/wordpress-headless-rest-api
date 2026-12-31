@@ -56,9 +56,11 @@ function initEnhancedWPRestAPI(): Plugin
 
 add_action('init', 'Spoko\EnhancedRestAPI\initEnhancedWPRestAPI');
 
-// The GitHub build updates itself from GitHub releases. The WordPress.org build ships without
-// updater.php and gets its updates from WordPress.org.
+// GitHub build only: begin
+// The GitHub build updates itself from GitHub releases. bin/release.sh leaves this block out of the
+// WordPress.org build, which gets its updates from WordPress.org.
 if (is_readable(__DIR__ . '/updater.php')) {
     require_once __DIR__ . '/updater.php';
     Updater::init(__FILE__);
 }
+// GitHub build only: end

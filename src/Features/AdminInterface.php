@@ -21,7 +21,7 @@ class AdminInterface
 {
     private const MENU_SLUG = 'spoko-rest-cache';
     private const NONCE_CACHE = 'clear_spoko_rest_cache';
-    private const NONCE_CATEGORY_IMAGES = 'sync_category_images';
+    private const NONCE_CATEGORY_IMAGES = 'spoko_rest_sync_category_images_now';
 
     /** The tabs, in order; the address without `tab` opens the first one. */
     private const TABS = ['features', 'menus', 'headless', 'popular', 'headlines', 'cache'];
@@ -252,7 +252,7 @@ class AdminInterface
      */
     private function handleActions(): ?array
     {
-        if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+        if (!isset($_SERVER['REQUEST_METHOD']) || sanitize_key(wp_unslash($_SERVER['REQUEST_METHOD'])) !== 'post') {
             return null;
         }
 
